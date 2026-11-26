@@ -134,8 +134,8 @@ function GroupFlyout({ item, onClick, collapsed, childActive, isOpen, onOpen, on
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const location = useLocation();
 
-  // 當前頁面所屬群組：子項永遠 inline 可見（不需 hover、不推移其他項目以外的空間）
-  const pinned = isOpen || childActive;
+  // 當前頁面所屬群組：子項 inline 常駐（無 hover 需求）
+  const pinned = childActive;
 
   const openFlyout = () => {
     if (closeTimer.current) {
@@ -147,6 +147,7 @@ function GroupFlyout({ item, onClick, collapsed, childActive, isOpen, onOpen, on
   };
 
   const scheduleClose = () => {
+    if (pinned) return;
     if (closeTimer.current) clearTimeout(closeTimer.current);
     closeTimer.current = setTimeout(() => setFlyoutOpen(false), 150);
   };
@@ -165,13 +166,13 @@ function GroupFlyout({ item, onClick, collapsed, childActive, isOpen, onOpen, on
     return targetTab === effectiveCurrent;
   };
 
-  const showFlyout = flyoutOpen;
+  const showFlyout = flyoutOpen && !pinned;
 
   return (
     <div
       className="space-y-0.5"
-      onMouseEnter={openFlyout}
-      onMouseLeave={scheduleClose}
+      onMouseEnter={pinned ? undefined : openFlyout}
+      onMouseLeave={pinned ? undefined : scheduleClose}
     >
       <div
         className={cn(
@@ -191,7 +192,7 @@ function GroupFlyout({ item, onClick, collapsed, childActive, isOpen, onOpen, on
           <item.icon className="h-5 w-5 shrink-0" />
           {!collapsed && <span className="flex-1 truncate">{item.title}</span>}
         </Link>
-        {!collapsed && (
+        {!collapsed && !pinned && (
           <button
             type="button"
             onClick={(e) => {
@@ -202,18 +203,27 @@ function GroupFlyout({ item, onClick, collapsed, childActive, isOpen, onOpen, on
             aria-label={isOpen ? '收合' : '展開'}
             className="p-0.5 rounded hover:bg-sidebar-accent/60"
           >
-            {isOpen || pinned ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+            {isOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
           </button>
         )}
       </div>
+
+      {/* 當前頁面所屬群組：子項 inline 常駐（可見、無 hover 需求） */}
+      {pinned && !collapsed && (
+        <div className="ml-3 pl-2 border-l border-sidebar-border/60 space-y-0.5">
+          {item.children!.map((child) => (
+            <SideNavLink key={child.href} item={child} onClick={onClick} collapsed={false} />
+          ))}
+        </div>
+      )}
 
       {/* collapsed 模式：hover 浮動 flyout（右側） */}
       {collapsed && (
         <CollapsedFlyoutInner item={item} onClick={onClick} childActive={childActive} isActiveChild={isActiveChild} />
       )}
 
-      {/* expanded 模式：hover 浮動 flyout（右側，不推移下方項目） */}
-      {!collapsed && showFlyout && (
+      {/* 非當前群組：hover 浮動 flyout（右側，不推移） */}
+      {showFlyout && !collapsed && (
         <div
           className="absolute left-full top-0 ml-2 z-50 min-w-[180px] rounded-lg border border-sidebar-border bg-sidebar shadow-lg py-1"
           onMouseEnter={openFlyout}

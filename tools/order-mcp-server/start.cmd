@@ -1,0 +1,6 @@
+@echo off
+cd /d "%~dp0"
+set SUPABASE_URL=https://aweqytcelujpqezjitsk.supabase.co
+set SUPABASE_SERVICE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF3ZXF5dGNlbHVqcHFlemppdHNrIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc2Nzk4MTY2NiwiZXhwIjoyMDgzNTU3NjY2fQ.OMupwMg_sPo7bOdN2vAyCbtZBmXK84_5aig1Oy1JMkw
+set HERMES_EVOLVE_URL=http://localhost:8000/evolve
+node index.js

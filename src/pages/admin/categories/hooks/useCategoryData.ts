@@ -52,6 +52,7 @@ export function useCategoryData() {
     const categoryMutation = useMutation({
         mutationFn: async (data: {
             name: string;
+            is_repair_part?: boolean;
             parentIds: string[];
             specs: { id: string, sortOrder: number, isManual?: boolean, required?: boolean }[];
             editingCategoryId?: string;

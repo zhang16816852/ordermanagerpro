@@ -184,7 +184,7 @@ export function PurchaseOrderDetailItemsView(props: Props) {
                     <TableHead className="min-w-[200px]">廠商（代碼 / 名稱）</TableHead>
                     <TableHead className="text-right">數量</TableHead>
                     <TableHead className="text-right">已收</TableHead>
-                    <TableHead className="text-right">剩餘</TableHead>
+                    <TableHead className="text-right">庫存</TableHead>
                     <TableHead className="text-right">進貨價</TableHead>
                     <TableHead className="text-right">總額</TableHead>
                     <TableHead>來源訂單</TableHead>
@@ -221,7 +221,7 @@ export function PurchaseOrderDetailItemsView(props: Props) {
                   <TableHead className="min-w-[200px]">廠商（代碼 / 名稱）</TableHead>
                   <TableHead className="text-right">數量</TableHead>
                   <TableHead className="text-right">已收</TableHead>
-                  <TableHead className="text-right">剩餘</TableHead>
+                  <TableHead className="text-right">庫存</TableHead>
                   <TableHead className="text-right">進貨價</TableHead>
                   <TableHead className="text-right">總額</TableHead>
                   <TableHead>來源訂單</TableHead>
@@ -267,7 +267,7 @@ export function PurchaseOrderDetailItemsView(props: Props) {
                       <TableHead className="min-w-[200px]">廠商（代碼 / 名稱）</TableHead>
                       <TableHead className="text-right">數量</TableHead>
                       <TableHead className="text-right">已收</TableHead>
-                      <TableHead className="text-right">剩餘</TableHead>
+                      <TableHead className="text-right">庫存</TableHead>
                       <TableHead className="text-right">進貨價</TableHead>
                       <TableHead className="text-right">總額</TableHead>
                     </TableRow>

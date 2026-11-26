@@ -60,32 +60,20 @@ export function useAccounting(selectedMonth?: string) {
 
       const { data, error } = await (supabase as any)
         .from('accounting_entries')
-        .select('*')
+        .select('*, accounting_entry_references(*)')
         .gte('transaction_date', format(startDate, 'yyyy-MM-dd'))
         .lte('transaction_date', format(endDate, 'yyyy-MM-dd'))
         .order('transaction_date', { ascending: false });
 
       if (error) throw error;
 
-      const entriesWithRefs = await Promise.all(
-        (data || []).map(async (entry: any) => {
-          let references: AccountingEntryReference[] = [];
-          const { data: refs } = await (supabase as any)
-            .from('accounting_entry_references')
-            .select('*')
-            .eq('entry_id', entry.id);
-          references = refs || [];
-          return {
-            ...entry,
-            category: categories.find(c => c.id === entry.category_id),
-            account: accounts.find(a => a.id === entry.account_id),
-            transferToAccount: accounts.find(a => a.id === entry.transfer_to_account_id),
-            references,
-          } as AccountingEntry;
-        })
-      );
-
-      return entriesWithRefs;
+      return (data || []).map((entry: any) => ({
+        ...entry,
+        category: categories.find(c => c.id === entry.category_id),
+        account: accounts.find(a => a.id === entry.account_id),
+        transferToAccount: accounts.find(a => a.id === entry.transfer_to_account_id),
+        references: entry.accounting_entry_references || [],
+      })) as AccountingEntry[];
     },
     enabled: !!selectedMonth && categories.length >= 0 && accounts.length >= 0,
   });

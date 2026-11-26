@@ -82,7 +82,7 @@ export function computeProfitLine(line: ProfitLineInput, lookup: CostLookup): Pr
   };
 }
 
-export function sumProfit(lines: ProfitLine[]): ProfitSummary {
+export function sumProfit(lines: ProfitLine[], shippingFee?: number | null, shippingCost?: number | null): ProfitSummary {
   let revenue = 0;
   let costAmount = 0;
   let knownRevenue = 0;
@@ -101,6 +101,13 @@ export function sumProfit(lines: ProfitLine[]): ProfitSummary {
       unknownRevenue += l.revenue;
     }
   }
+
+  // 運費：運費收入 (shipping_fee) 納入營收，運費成本 (shipping_cost) 納入成本
+  const fee = Number(shippingFee) || 0;
+  const cost = Number(shippingCost) || 0;
+  revenue += fee;
+  costAmount += cost;
+  profit += fee - cost;
 
   return {
     revenue,

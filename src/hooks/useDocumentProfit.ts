@@ -18,6 +18,8 @@ export interface DocProfitInputItem {
   snapshotCost?: number | null;
   /** 打單性質；'return' 會在數量上以負數傳入，營業額與成本同為負自然對沖 */
   lineType?: string | null;
+  /** 是否為送修列（exchange + is_repair） */
+  isRepair?: boolean | null;
 }
 
 export interface DocumentProfit {
@@ -36,7 +38,7 @@ export interface DocumentProfit {
  * ⚠️ 退貨列（line_type='return'）數量在呼叫端以負數傳入，
  *    自然使營業額與成本同為負、對沖掉退貨影響。
  */
-export function useDocumentProfit(items: DocProfitInputItem[] | undefined): DocumentProfit {
+export function useDocumentProfit(items: DocProfitInputItem[] | undefined, shippingFee?: number | null, shippingCost?: number | null): DocumentProfit {
   const { costOf, isLoading } = useProductCostMap();
 
   return useMemo(() => {
@@ -44,7 +46,7 @@ export function useDocumentProfit(items: DocProfitInputItem[] | undefined): Docu
     const lines = list.map((it) => computeProfitLine(it, costOf));
     return {
       byKey: new Map(list.map((it, idx) => [it.key, lines[idx]])),
-      summary: sumProfit(lines),
+      summary: sumProfit(lines, shippingFee, shippingCost),
       isLoading,
     };
   }, [items, costOf, isLoading]);

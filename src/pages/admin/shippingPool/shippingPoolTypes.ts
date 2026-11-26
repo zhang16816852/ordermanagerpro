@@ -3,6 +3,7 @@ export interface ShippingPoolItem {
   order_item_id: string;
   quantity: number;
   store_id: string;
+  store?: any;
   created_at: string;
   order_item: {
     id: string;

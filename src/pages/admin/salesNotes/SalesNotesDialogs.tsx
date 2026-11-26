@@ -41,6 +41,7 @@ export function SalesNotesDialogs({
         note={dialogData}
         enablePayment={true}
         enableCorrect={!isRep}
+        enableReorder={!isRep}
         parcelEditable={!isRep}
       />
 

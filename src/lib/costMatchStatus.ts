@@ -1,4 +1,6 @@
 // 成本配對狀態中文對照
+// 注意：fifo_* 鍵名源自 serial/batch 追蹤系統（product_batches），非 FIFO 採購配對
+// DB enum 值為 fifo_confirmed/fifo_partial/fifo_pending，不可改名（已套用遠端）
 export const COST_MATCH_STATUS_LABELS: Record<string, string> = {
     // inventory_movements 層級
     confirmed: '已確認',

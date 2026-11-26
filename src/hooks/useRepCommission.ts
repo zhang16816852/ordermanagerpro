@@ -59,15 +59,40 @@ export function useRepCommission() {
     quantity: number;
     unitCost?: number;
     lineType?: string;
+    isRepair?: boolean;
   }) {
+    const lineType = item.lineType || 'sale';
+    const isRepair = item.isRepair === true;
+    const qty = Number(item.quantity) || 0;
+    const unitPrice = Number(item.unitPrice) || 0;
+
+    // 退貨 (return)、送修 (repair)：貢獻 0
+    if (lineType === 'return') {
+      return { unitCost: 0, unitProfit: 0, profit: 0, commission: 0 };
+    }
+    if (lineType === 'exchange' && isRepair) {
+      return { unitCost: 0, unitProfit: 0, profit: 0, commission: 0 };
+    }
+
     const snapshotCost = Number(item.unitCost) || 0;
     const unitCost = snapshotCost > 0 ? snapshotCost : getItemCost(item.productId, item.variantId);
-    const unitProfit = (Number(item.unitPrice) || 0) - unitCost;
-    const qty = Number(item.quantity) || 0;
-    const profit = unitProfit * qty;
+    const costKnown = unitCost > 0;
+
+    // 瑕疵 (defective)：成本已扣，只計退款（負收入），成本=0
+    let revenue: number;
+    let costAmount: number;
+    if (lineType === 'defective') {
+      revenue = -Math.abs(qty) * unitPrice;
+      costAmount = 0;
+    } else {
+      revenue = qty * unitPrice;
+      costAmount = costKnown ? qty * unitCost : 0;
+    }
+
+    const profit = revenue - costAmount;
     return {
       unitCost,
-      unitProfit,
+      unitProfit: costKnown ? unitPrice - unitCost : unitPrice,
       profit,
       commission: profit * rate,
     };

@@ -13,6 +13,8 @@ export interface BusinessProfitLineInput {
   /** order_items.unit_cost 快照（>0 時最優先，與 rep 既有口徑一致） */
   snapshotCost?: number | null;
   lineType?: string | null;
+  /** 是否為送修列（exchange + is_repair） */
+  isRepair?: boolean | null;
 }
 
 export interface BusinessProfitResult {
@@ -125,8 +127,8 @@ export function useBusinessProfitCalculator(repIds: string[]) {
   }, [repByStore, costByRep, wholesaleMap]);
 
   /** 單一門市的業務利潤／估佣；非業務門市回傳 null */
-  const calcForStore = useMemo(() => {
-    return (storeId: string | null | undefined, items: BusinessProfitLineInput[]): BusinessProfitResult | null => {
+  const calcForStore = useMemo<((storeId: string | null | undefined, items: BusinessProfitLineInput[], shippingFee?: number | null, shippingCost?: number | null) => BusinessProfitResult | null)>(() => {
+    return (storeId: string | null | undefined, items: BusinessProfitLineInput[], shippingFee?: number | null, shippingCost?: number | null): BusinessProfitResult | null => {
       const reps = storeId ? repByStore[storeId] : undefined;
       if (!reps || reps.length === 0) return null;
       const primary = reps[0];
@@ -137,22 +139,51 @@ export function useBusinessProfitCalculator(repIds: string[]) {
       let unknownRevenue = 0;
       let lineCount = 0;
       for (const it of items) {
-        if (it.lineType === 'return') continue;
+        const lineType = it.lineType || 'sale';
+        const isRepair = it.isRepair === true;
+        const qty = Number(it.quantity) || 0;
+        const unitPrice = Number(it.unitPrice) || 0;
+
+        // 退貨 (return)、送修 (repair)：貢獻 0
+        if (lineType === 'return') continue;
+        if (lineType === 'exchange' && isRepair) continue;
+        // 瑕疵 (defective)：不跳過，計入退款（負收入），成本=0
+
         lineCount += 1;
         const resolved = costOf(storeId, it);
         const unitCost = resolved.unitCost ?? 0;
-        const qty = Number(it.quantity) || 0;
-        if (!resolved.costKnown) {
-          unknownCount += 1;
-          unknownRevenue += Math.abs(qty * (Number(it.unitPrice) || 0));
+        const costKnown = resolved.costKnown;
+
+        // 瑕疵 (defective)：成本已扣，只計退款（負收入），成本=0
+        // 退貨 (return)：qty 為負，成本退還（qty × cost 為負），profit = (price - cost) × qty
+        // 換貨 (exchange)：price 可能為 0（免費），cost 正常扣
+        // 正常銷售 (sale)：正常計算
+        let revenue: number;
+        let costAmount: number;
+        if (lineType === 'defective') {
+          revenue = -Math.abs(qty) * unitPrice;  // 退款（負收入）
+          costAmount = 0;  // 成本已在出貨扣過，不重複
+        } else {
+          revenue = qty * unitPrice;
+          costAmount = costKnown ? qty * unitCost : 0;
         }
-        profit += ((Number(it.unitPrice) || 0) - unitCost) * qty;
+
+        if (!costKnown && lineType !== 'defective') {
+          unknownCount += 1;
+          unknownRevenue += Math.abs(qty * unitPrice);
+        }
+        profit += revenue - costAmount;
       }
+
+      // 運費納入利潤
+      const fee = Number(shippingFee) || 0;
+      const shipCost = Number(shippingCost) || 0;
+      profit += fee - shipCost;
 
       return {
         profit,
-        // 佣金下限 0：虧損不產生負佣金（與後端 max(0, ...) 一致）
-        commission: Math.max(0, profit) * rate,
+        // 佣金 = 淨利潤 × 比例（允許負值）
+        commission: profit * rate,
         repName: reps.length === 1 ? primary.rep_name : `${primary.rep_name} 等 ${reps.length} 位`,
         repCount: reps.length,
         unknownCount,

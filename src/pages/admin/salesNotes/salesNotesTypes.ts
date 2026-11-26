@@ -24,6 +24,7 @@ export interface SalesNoteItemOrderItem {
   product_id: string;
   variant_id: string | null;
   line_type: "sale" | "exchange" | "return" | "defective" | null;
+  is_repair?: boolean | null;
   line_note: string | null;
   cost_match_status: string | null;
   order?: { code: string | null } | null;

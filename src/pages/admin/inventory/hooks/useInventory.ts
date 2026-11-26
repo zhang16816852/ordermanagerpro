@@ -279,7 +279,7 @@ export function useInventoryMovements(productId: string | null, variantId: strin
 
             const { data, error } = await query;
             if (error) throw error;
-            return (data || []).map((m: any) => ({
+            const movements = (data || []).map((m: any) => ({
                 id: m.id,
                 quantityChange: m.quantity_change,
                 balanceAfter: m.balance_after,
@@ -294,8 +294,10 @@ export function useInventoryMovements(productId: string | null, variantId: strin
                 variantId: m.variant_id || null,
                 batchId: m.batch_id || null,
                 matchedBatchId: m.matched_batch_id || null,
+                orderItemId: m.order_item_id || null,
                 unitCost: m.unit_cost,
                 purchaseOrderCode: (m.batch?.purchase_orders?.supplier_order_number || m.matched_batch?.purchase_orders?.supplier_order_number || m.purchase_order?.supplier_order_number || (m.purchase_order_id ? String(m.purchase_order_id).slice(0, 8) : null)) || null,
+                purchaseOrderCodes: [] as string[],
                 purchaseOrderId: (m.batch?.purchase_order_id || m.matched_batch?.purchase_order_id || m.purchase_order_id) || null,
                 documentDate: (m.source_type === 'purchase_receipt'
                     ? (m.purchase_order?.order_date || m.created_at)
@@ -303,6 +305,39 @@ export function useInventoryMovements(productId: string | null, variantId: strin
                         ? (m.sales_note?.shipped_at || m.created_at)
                         : m.created_at) || null,
             }));
+
+            // 出貨扣減 / 銷貨刪除回補：batch_id/matched_batch_id/purchase_order_id 皆為 NULL，
+            // 改由 purchase_order_items.source_quantities (jsonb {orderId: qty}) 間接解析全部涵蓋的 PO code
+            const candidateIds = movements
+                .filter((m: any) =>
+                    (m.sourceType === 'sales_shipment' || m.sourceType === 'sales_note_deletion') &&
+                    !!m.orderItemId && (!m.purchaseOrderCodes || m.purchaseOrderCodes.length === 0))
+                .map((m: any) => m.orderItemId);
+            const uniqueIds = Array.from(new Set(candidateIds));
+            if (uniqueIds.length > 0) {
+                try {
+                    const { data: poRows } = await (supabase as any).rpc('get_po_codes_for_order_items', {
+                        p_order_item_ids: uniqueIds,
+                    });
+                    const poMap = new Map<string, string[]>();
+                    (poRows || []).forEach((r: any) => {
+                        poMap.set(r.order_item_id, Array.isArray(r.po_codes) ? r.po_codes : []);
+                    });
+                    movements.forEach((m: any) => {
+                        if (m.orderItemId && poMap.has(m.orderItemId)) {
+                            const codes = poMap.get(m.orderItemId) || [];
+                            if (codes.length > 0) {
+                                m.purchaseOrderCodes = codes;
+                                if (!m.purchaseOrderCode) m.purchaseOrderCode = codes[0];
+                            }
+                        }
+                    });
+                } catch (e) {
+                    // 解析失敗不阻擋顯示，維持 '-'
+                    console.warn('get_po_codes_for_order_items failed:', e);
+                }
+            }
+            return movements;
         }
     });
 }

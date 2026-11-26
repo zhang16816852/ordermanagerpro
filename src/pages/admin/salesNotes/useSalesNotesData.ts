@@ -183,9 +183,12 @@ export function useSalesNotesData({
       else grouped.set(noteId, [line]);
     }
     const out = new Map<string, ProfitSummary>();
-    for (const [noteId, lines] of grouped) out.set(noteId, sumProfit(lines));
+    for (const [noteId, lines] of grouped) {
+      const note = visibleNotes.find(n => n.id === noteId);
+      out.set(noteId, sumProfit(lines, note?.shipping_fee, note?.shipping_cost));
+    }
     return out;
-  }, [profitInput, docProfit.byKey]);
+  }, [profitInput, docProfit.byKey, visibleNotes]);
 
   // 有業務門市的單據改顯示「業務利潤／估佣」（與毛利互斥）
   // 業務口徑：快照 → rep_product_costs → 變體批發價（與 useRepCommission 一致）
@@ -201,8 +204,9 @@ export function useSalesNotesData({
         unitPrice: item.order_item?.unit_price || 0,
         snapshotCost: item.order_item?.unit_cost ?? null,
         lineType: item.order_item?.line_type,
+        isRepair: item.order_item?.is_repair,
       }));
-      const res = calcForStore(note.store_id, items);
+      const res = calcForStore(note.store_id, items, note.shipping_fee, note.shipping_cost);
       if (!res) continue;
       const gross = profitByNoteId.get(note.id);
       map.set(note.id, {
@@ -317,12 +321,15 @@ export function useSalesNotesData({
                 unitPrice: item.order_item?.unit_price || 0,
                 snapshotCost: item.order_item?.unit_cost ?? null,
                 lineType: item.order_item?.line_type,
+          isRepair: item.order_item?.is_repair,
               })
             : null;
           return {
             id: item.id,
             orderItemId: item.order_item?.id,
             orderCode: item.order_item?.order?.code ?? undefined,
+            productId: item.order_item?.product_id ?? null,
+            variantId: item.order_item?.variant_id ?? null,
             quantity: item.quantity,
             returnedQuantity: item.returned_quantity ?? 0,
             productName: item.order_item?.product?.name || "未知產品",
@@ -332,6 +339,7 @@ export function useSalesNotesData({
             unitCost: bizLine ? bizLine.unitCost : line?.cost ?? null,
             costKnown: bizLine ? bizLine.costKnown : line?.costKnown ?? false,
             lineType: item.order_item?.line_type,
+          isRepair: item.order_item?.is_repair,
             lineNote: item.order_item?.line_note,
             costMatchStatus: item.order_item?.cost_match_status,
             sortOrder: item.sort_order ?? 0,

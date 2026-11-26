@@ -45,21 +45,7 @@ export default function AdminShippingPool() {
     setSourceValue,
   } = useShippingPoolSource(defaultWarehouse?.id);
 
-  const { data: stores } = useQuery({
-    queryKey: ["admin-stores"],
-    queryFn: async () => {
-      const { data, error } = await (supabase.from("stores") as any).select("id, name, code, phone, recipient, postal_code, city, district, address, default_delivery_method_id");
-      if (error) throw error;
-      return data as StoreWithAddress[];
-    },
-  });
-
-  const storesById = useMemo(() => {
-    const map: Record<string, StoreWithAddress> = {};
-    (stores || []).forEach((s) => { map[s.id] = s; });
-    return map;
-  }, [stores]);
-
+  // 店家資料直接隨出貨池項目 join 取得，避免多一次 round-trip
   const {
     deliveryMap,
     ensureStores,
@@ -90,6 +76,7 @@ export default function AdminShippingPool() {
           order_item_id,
           quantity,
           store_id,
+          store:stores(id, name, code, phone, recipient, postal_code, city, district, address, default_delivery_method_id),
           created_at,
           sort_order,
             order_item:order_items(
@@ -119,10 +106,21 @@ export default function AdminShippingPool() {
     },
   });
 
+  // 店家資料直接隨出貨池項目 join 取得，避免多一次 round-trip
+  const storesById = useMemo(() => {
+    const map: Record<string, StoreWithAddress> = {};
+    (shippingPoolItems || []).forEach((item: any) => {
+      if (item.store && !map[item.store_id]) map[item.store_id] = item.store as StoreWithAddress;
+    });
+    return map;
+  }, [shippingPoolItems]);
+
+  const stores = useMemo(() => Object.values(storesById), [storesById]);
+
   // 按店家分組（memo 化：拖曳期間 identity 穩定，避免 SortableContext 每幀重算抖動）
   const groupedByStore: GroupedByStore[] = useMemo(() => {
     return shippingPoolItems?.reduce((acc, item) => {
-      const store = stores?.find(s => s.id === item.store_id);
+      const store = storesById[item.store_id];
       const existingGroup = acc.find(g => g.storeId === item.store_id);
 
       if (existingGroup) {
@@ -139,7 +137,7 @@ export default function AdminShippingPool() {
       }
       return acc;
     }, [] as GroupedByStore[]) || [];
-  }, [shippingPoolItems, stores]);
+  }, [shippingPoolItems, storesById]);
 
   // 抬頭欄位排序（'manual'＝不套欄位排序，以 sort_order / 手動拖曳順序為準）
   const [sortField, setSortField] = useState<PoolSortField>('manual');

@@ -25,78 +25,18 @@ import type {
   ConsignmentViewOrder,
   ConsignmentViewStatus,
 } from '@/components/consignment/consignmentViewTypes';
+import { useStoreConsignment } from './salesNotes/useStoreConsignment';
+import { useStoreSalesNotes } from './salesNotes/useStoreSalesNotes';
+import { useStoreConfirmReceive } from './salesNotes/useStoreConfirmReceive';
+import { mapSalesNotes } from './salesNotes/salesNotesMappers';
 
-interface SalesNoteWithItems {
-  id: string;
-  code?: string;
-  store_id: string;
-  status: 'draft' | 'shipped' | 'received';
-  payment_status?: string;
-  shipped_at: string | null;
-  received_at: string | null;
-  notes: string | null;
-  created_at: string;
-  delivery_type?: string | null;
-  shipping_fee?: number | null;
-  shipping_cost?: number | null;
-  delivery_method_id?: string | null;
-  delivery_method_title?: string | null;
-  delivery_method_code?: string | null;
-  shipping_address?: Record<string, string | null> | null;
-  sales_note_items: {
-    id: string;
-    quantity: number;
-    returned_quantity?: number;
-    sort_order?: number;
-    order_items: {
-      id: string;
-      order_id: string;
-      unit_price?: number;
-      order: { code: string | null } | null;
-      product: { name: string; code: string } | null;
-      product_variant: { name: string } | null;
-    } | null;
-  }[];
-}
-
-interface SalesNoteSummary {
-  id: string;
-  code?: string;
-  status: string;
-  itemCount: number;
-  created_at: string;
-  shipped_at?: string | null;
-  received_at?: string | null;
-}
-
-interface SummaryRow {
-  consignment_order_item_id: string;
-  consignment_order_id: string;
-  shipped_quantity: number;
-  sold_quantity: number;
-  returned_from_store: number;
-  remaining_quantity: number;
-}
-
-interface ConsignmentItem {
-  id: string;
-  consignment_order_id: string;
-  quantity: number;
-  unit_price: number;
-  product: { id?: string; name: string; code: string };
-  product_variant?: { id?: string; name: string };
-}
-
-interface ConsignmentOrderRow {
-  id: string;
-  code: string;
-  status: string;
-  note: string | null;
-  created_at: string;
-  shipped_at: string | null;
-  received_at: string | null;
-  items: ConsignmentItem[];
-}
+import type {
+  SalesNoteWithItems,
+  SalesNoteSummary,
+  SummaryRow,
+  ConsignmentItem,
+  ConsignmentOrderRow,
+} from './salesNotes/salesNotesTypes';
 
 export default function StoreSalesNotes() {
   const { user, storeRoles } = useAuth();
@@ -111,119 +51,11 @@ export default function StoreSalesNotes() {
   const [salePrice, setSalePrice] = useState<string>("");
   const [note, setNote] = useState<string>("");
 
-  const { data: salesNotes, isLoading: notesLoading } = useQuery({
-    queryKey: ['store-sales-notes', storeId],
-    queryFn: async () => {
-      if (!storeId) return [];
-      const { data, error } = await (supabase
-        .from('sales_notes') as any)
-        .select(`
-          id,
-          code,
-          store_id,
-          status,
-          payment_status,
-          shipped_at,
-          received_at,
-          notes,
-          created_at,
-          delivery_type,
-          shipping_fee,
-          shipping_cost,
-          delivery_method_id,
-          delivery_method_title,
-          delivery_method_code,
-          shipping_address,
-          sales_note_items (
-            id,
-            quantity,
-            returned_quantity,
-            sort_order,
-            order_items (
-              id,
-              order_id,
-              order:orders (code),
-              sort_order,
-              product_id,
-              variant_id,
-              unit_price,
-              unit_cost,
-              line_type,
-              line_note,
-              cost_match_status,
-              product:products (name, code),
-              product_variant:product_variants (name)
-            )
-          )
-        `)
-        .eq('store_id', storeId)
-        .order('created_at', { ascending: false })
-        .order('sort_order', { foreignTable: 'sales_note_items', ascending: true });
-      if (error) throw error;
-      return data as SalesNoteWithItems[];
-    },
-    enabled: !!storeId,
-  });
+  const { data: salesNotes, isLoading: notesLoading } = useStoreSalesNotes(storeId);
 
-  const confirmReceiveMutation = useMutation({
-    mutationFn: async (noteId: string) => {
-      const { error } = await (supabase
-        .from('sales_notes') as any)
-        .update({
-          status: 'received',
-          received_at: new Date().toISOString(),
-          received_by: user?.id,
-        })
-        .eq('id', noteId);
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['store-sales-notes'] });
-      toast.success('已確認收貨');
-      setSelectedNoteId(null);
-    },
-    onError: (error) => {
-      toast.error(`確認失敗：${getErrorMessage(error)}`);
-    },
-  });
+  const confirmReceiveMutation = useStoreConfirmReceive(user?.id, () => setSelectedNoteId(null));
 
-  const { data: consignmentData, isLoading: consignmentLoading } = useQuery({
-    queryKey: ["store-consignment", storeId],
-    queryFn: async () => {
-      if (!storeId) return { orders: [], summaries: {} as Record<string, SummaryRow> };
-      const { data: orderData, error: orderError } = await (supabase
-        .from("consignment_orders") as any)
-        .select(`
-          id, code, status, note, created_at, shipped_at, received_at,
-          items:consignment_order_items(
-            id,
-            quantity,
-            unit_price,
-            product:products(id, name, code),
-            product_variant:product_variants(id, name)
-          )
-        `)
-        .eq("direction", "send_to_store")
-        .eq("store_id", storeId)
-        .in("status", ["draft", "active"])
-        .order("created_at", { ascending: false });
-      if (orderError) throw orderError;
-
-      const orders = (orderData || []) as ConsignmentOrderRow[];
-      const summaries: Record<string, SummaryRow> = {};
-      if (orders.length > 0) {
-        const { data: summaryData, error: summaryError } = await (supabase
-          .from("consignment_order_item_summary") as any)
-          .select("*")
-          .in("consignment_order_id", orders.map(o => o.id));
-        if (summaryError) throw summaryError;
-        (summaryData || []).forEach((s: SummaryRow) => { summaries[s.consignment_order_item_id] = s; });
-      }
-
-      return { orders, summaries };
-    },
-    enabled: !!storeId,
-  });
+  const { data: consignmentData, isLoading: consignmentLoading } = useStoreConsignment(storeId);
 
   const summaries = consignmentData?.summaries || {};
   const orderList = useMemo(() => consignmentData?.orders ?? [], [consignmentData?.orders]);
@@ -307,20 +139,7 @@ export default function StoreSalesNotes() {
     setReportItem({ orderId, itemId });
   };
 
-  const mappedSalesNotes = useMemo<SalesNoteSummary[]>(() => {
-    if (!salesNotes) return [];
-    return salesNotes.map((note) => ({
-      id: note.id,
-      code: note.code,
-      status: note.status,
-      payment_status: note.payment_status,
-      itemCount: note.sales_note_items.length,
-      created_at: note.created_at,
-      shipped_at: note.shipped_at,
-      received_at: note.received_at,
-    }));
-  }, [salesNotes]);
-
+  const mappedSalesNotes = useMemo<SalesNoteSummary[]>(() => mapSalesNotes(salesNotes), [salesNotes]);
   const selectedNote = selectedNoteId ? salesNotes?.find((n) => n.id === selectedNoteId) : undefined;
 
   // 毛利／業務利潤（單一門市，只需為目前開啟的單據計算）

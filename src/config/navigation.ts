@@ -17,6 +17,7 @@ import {
   Globe,
   Layout,
   Send,
+  Bot,
   Database,
   Tag,
   Smartphone,
@@ -123,6 +124,7 @@ export const adminNavItems: NavItem[] = [
   { title: 'Table 式下單', href: '/admin/order-grid-templates', icon: Layers },
   { title: '操作日誌', href: '/admin/audit-logs', icon: HistoryIcon },
   { title: 'Telegram Bot', href: '/admin/notification-bots', icon: Send },
+  { title: '助手校正', href: '/admin/agent-corrections', icon: Bot },
 ];
 
 export const baseStoreNavItems: NavItem[] = [

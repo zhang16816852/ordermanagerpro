@@ -289,7 +289,9 @@ export function SharedReceiptExport(props: SharedReceiptProps): JSX.Element {
     showQR: true,
   });
 
-  const [pagination, setPagination] = useState(paginationProp ?? true);
+  const [pagination, setPagination] = useState(
+    paginationProp ?? (typeof window !== "undefined" ? window.innerWidth >= 768 : true)
+  );
   const [paperSize, setPaperSize] = useState<"a4" | "middle-cut">(defaultPaperSize);
   const [webShowPrice, setWebShowPrice] = useState(webShowPriceProp ?? true);
   const [webShowQR, setWebShowQR] = useState(webShowQRProp ?? true);
@@ -419,8 +421,43 @@ export function SharedReceiptExport(props: SharedReceiptProps): JSX.Element {
       {...(!webPreview && !printMode ? {} : {})}
     >
       {(() => {
-        // 連續模式與分頁模式統一走同一套 chunking，確保「畫面預覽」與「列印/PDF」的分頁一致
-        // （避免連續模式把所有品項+總計塞在同一頁、列印時才被瀏覽器自動拆頁造成落差）
+        // 連續模式：所有品項在同一頁延伸，不重複頁首/表頭；分頁模式才逐頁切塊（供列印/PDF）
+        if (continuous) {
+          return [
+            <ReceiptPage
+              key={0}
+              items={items}
+              startIndex={0}
+              capacity={Math.max(items.length, 1)}
+              pageIndex={0}
+              totalPages={1}
+              showPageNo={false}
+              showPrice={showPrice}
+              showQR={showQR}
+              qrValue={qrValue}
+              title={title}
+              docTitleLabel={docTitleLabel}
+              storeName={storeName}
+              code={code}
+              createdAt={createdAt}
+              status={statusText}
+              notes={notes}
+              deliveryMethodTitle={deliveryMethodTitle}
+              deliveryType={deliveryType}
+              trackingNumbers={trackingNumbers}
+              widthClass={widthClass}
+            >
+              <LastPageSummary
+                items={items}
+                showPrice={showPrice}
+                notes={notes}
+                canShowPrice={baseShowPrice}
+                shippingFee={shippingFee}
+              />
+            </ReceiptPage>,
+          ];
+        }
+
         const pages: JSX.Element[] = [];
         let running = 0;
         pageChunks.forEach((chunk, pageIndex) => {

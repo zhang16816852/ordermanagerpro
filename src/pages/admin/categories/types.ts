@@ -4,6 +4,7 @@ export interface Category {
     id: string;
     name: string;
     sort_order: number;
+    is_repair_part?: boolean;
 }
 
 export interface CategoryHierarchy {

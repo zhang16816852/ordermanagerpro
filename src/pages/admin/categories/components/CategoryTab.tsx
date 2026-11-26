@@ -214,9 +214,13 @@ export function CategoryTab({ repairPartOnly = false }: { repairPartOnly?: boole
     // 開啟編輯器（全螢幕路由，取代原 Dialog）
     const openDialog = (cat: Category | null = null, defaultParentId: string | null = null) => {
         if (cat) {
-            navigate(`/admin/categories/${cat.id}`);
+            navigate(`/admin/categories/${cat.id}${repairPartOnly ? '?repairPartOnly=1' : ''}`);
         } else {
-            navigate(defaultParentId ? `/admin/categories/new?parent=${defaultParentId}` : '/admin/categories/new');
+            const params = new URLSearchParams();
+            if (defaultParentId) params.set('parent', defaultParentId);
+            if (repairPartOnly) params.set('repairPartOnly', '1');
+            const qs = params.toString();
+            navigate(qs ? `/admin/categories/new?${qs}` : '/admin/categories/new');
         }
     };
 

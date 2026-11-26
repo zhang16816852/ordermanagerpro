@@ -12,7 +12,7 @@ import { Calendar } from '@/components/ui/calendar';
 import { cn } from '@/lib/utils';
 import { isSameDay, format } from 'date-fns';
 import { zhTW } from 'date-fns/locale';
-import { CalendarIcon, X, Trash2, ArrowUp, ArrowDown } from 'lucide-react';
+import { CalendarIcon, X, Trash2, ArrowUp, ArrowDown, Search } from 'lucide-react';
 import type { Supplier } from '../types';
 import type { PurchaseOrderFilters } from '../hooks/usePurchaseOrders';
 import { PO_SORT_OPTIONS, type PoSortDir, type PoSortField } from '../orderSort';
@@ -66,7 +66,7 @@ export function OrderFilterBar({
   });
 
   const hasFilters = !!(
-    filters.supplierId || filters.purpose || filters.status || filters.dateFrom || filters.dateTo
+    filters.supplierId || filters.purpose || filters.status || filters.dateFrom || filters.dateTo || filters.productKeyword
   );
 
   const applyDateRange = (range: { from?: Date; to?: Date }) => {
@@ -96,6 +96,17 @@ export function OrderFilterBar({
           ))}
         </SelectContent>
       </Select>
+
+      <div className="relative w-48">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+        <input
+          type="text"
+          placeholder="搜尋商品"
+          className="h-9 w-full rounded-md border border-input bg-background pl-9 pr-3 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          value={filters.productKeyword || ''}
+          onChange={(e) => onFiltersChange({ productKeyword: e.target.value || undefined })}
+        />
+      </div>
 
       <Select
         value={filters.purpose || 'all'}

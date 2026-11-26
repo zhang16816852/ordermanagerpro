@@ -17,6 +17,7 @@ export default function AdminPurchaseOrders() {
         status: undefined,
         dateFrom: undefined,
         dateTo: undefined,
+        productKeyword: undefined,
       });
       c.setPaidFilterUrl('all');
     },

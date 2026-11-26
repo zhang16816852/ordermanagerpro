@@ -73,11 +73,12 @@ export function OrderDetailDialog({ order, open, onOpenChange, onDeleteOrder, on
                 unitPrice: item.unit_price || 0,
                 snapshotCost: item.unit_cost ?? null,
                 lineType: item.line_type ?? null,
+                isRepair: item.is_repair ?? null,
             };
         }),
     [order?.id, order?.order_items]);
 
-    const detailDocProfit = useDocumentProfit(detailProfitInput);
+    const detailDocProfit = useDocumentProfit(detailProfitInput, (order as any)?.shipping_fee, (order as any)?.shipping_cost);
 
     // 採購綁定：查詢此訂單已被哪些採購單品項採購（source_order_ids 含本訂單 id）
     const { data: poBindings = [] } = useQuery({
@@ -171,7 +172,8 @@ export function OrderDetailDialog({ order, open, onOpenChange, onDeleteOrder, on
                 unitPrice: r.unitPrice,
                 snapshotCost: r.snapshotCost,
                 lineType: r.lineType,
-            }))
+                isRepair: r.isRepair,
+            })) as any, (order as any).shipping_fee, (order as any).shipping_cost
         );
         if (biz) return { mode: 'business' as const, summary: businessProfitSummary(gross?.revenue ?? 0, biz), biz };
         return { mode: 'gross' as const, summary: gross, biz: null };
@@ -193,6 +195,7 @@ export function OrderDetailDialog({ order, open, onOpenChange, onDeleteOrder, on
                     unitPrice: row.unitPrice,
                     snapshotCost: row.snapshotCost,
                     lineType: row.lineType,
+                    isRepair: row.isRepair,
                 });
                 map.set(itemId, { unitCost: resolved.unitCost, costKnown: resolved.costKnown });
             } else {
@@ -220,6 +223,7 @@ export function OrderDetailDialog({ order, open, onOpenChange, onDeleteOrder, on
             unitPrice: i.unit_price,
             quantity: i.quantity,
             lineType: i.line_type,
+            isRepair: i.is_repair,
           })))
         : null;
 

@@ -3,6 +3,7 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -12,6 +13,7 @@ import { CategorySpecLibraryTab } from './components/CategorySpecLibraryTab';
 import { CategorySelectedConfigTab } from './components/CategorySelectedConfigTab';
 import { CategorySpecPreview } from './components/CategorySpecPreview';
 import { useCategoryData } from './hooks/useCategoryData';
+import { useQueryClient } from '@tanstack/react-query';
 import { useSpecData } from './hooks/useSpecData';
 import { useSpecEngine } from './hooks/useSpecEngine';
 
@@ -20,8 +22,10 @@ export default function CategoryEditor() {
     const navigate = useNavigate();
     const [searchParams] = useSearchParams();
     const defaultParent = searchParams.get('parent');
+    const repairPartOnly = searchParams.get('repairPartOnly') === '1';
 
     const { categories, categorySpecLinks, categoryHierarchy, isLoadingLinks, isLoadingHierarchy, categoryMutation } = useCategoryData();
+    const queryClient = useQueryClient();
     const { specDefinitions } = useSpecData();
     const { engine, activeConfiguration } = useSpecEngine(specDefinitions);
 
@@ -65,6 +69,7 @@ export default function CategoryEditor() {
 
     const [activeTab, setActiveTab] = useState<'library' | 'config' | 'preview'>('library');
     const [name, setName] = useState('');
+    const [isRepairPart, setIsRepairPart] = useState(repairPartOnly);
     const [parentIds, setParentIds] = useState<string[]>([]);
     const [requiredMap, setRequiredMap] = useState<Record<string, boolean>>({});
     const [notFound, setNotFound] = useState(false);
@@ -86,6 +91,7 @@ export default function CategoryEditor() {
                 return;
             }
             setName(cat.name);
+            setIsRepairPart(cat.is_repair_part === true);
             const currentParents = categoryHierarchy
                 .filter(h => h.child_id === cat.id)
                 .map(h => h.parent_id);
@@ -122,6 +128,7 @@ export default function CategoryEditor() {
         try {
             await categoryMutation.mutateAsync({
                 name,
+                is_repair_part: isRepairPart,
                 parentIds,
                 specs: activeConfiguration.map(s => ({
                     id: s.id,
@@ -131,14 +138,16 @@ export default function CategoryEditor() {
                 })),
                 editingCategoryId: categoryId,
             });
-            navigate('/admin/categories');
+            queryClient.invalidateQueries({ queryKey: ['repair-part-categories'] });
+            queryClient.invalidateQueries({ queryKey: ['categories'] });
+            navigate(repairPartOnly ? '/admin/repair-parts' : '/admin/categories');
         } catch (error) {
             console.error('Submit category error:', error);
             toast.error('儲存失敗，請稍後再試');
         }
     };
 
-    const goBack = () => navigate('/admin/categories');
+    const goBack = () => navigate(repairPartOnly ? '/admin/repair-parts' : '/admin/categories');
 
     if (notFound) {
         return (
@@ -173,6 +182,12 @@ export default function CategoryEditor() {
                                 onChange={(e) => setName(e.target.value)}
                                 placeholder="例如：行動電源"
                             />
+                        </div>
+                        <div className="space-y-2">
+                            <label className="flex items-center gap-2 text-sm">
+                                <Checkbox checked={isRepairPart} onCheckedChange={(c) => setIsRepairPart(!!c)} />
+                                此為維修零件分類
+                            </label>
                         </div>
                         <div className="space-y-2">
                             <Label>上層分類 (可複選)</Label>

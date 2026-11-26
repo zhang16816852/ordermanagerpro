@@ -30,6 +30,7 @@ interface SalesNoteItemRow {
     unit_price: number | null;
     unit_cost: number | null;
     line_type: string | null;
+    is_repair?: boolean | null;
   } | null;
 }
 
@@ -42,6 +43,7 @@ interface SalesNoteRow {
   shipped_at: string | null;
   created_at: string;
   shipping_fee: number | null;
+  shipping_cost: number | null;
   sales_note_items: SalesNoteItemRow[];
 }
 
@@ -170,7 +172,7 @@ export default function StoreDetailPage() {
       if (!storeId) return [];
       const { data, error } = await (supabase.from('sales_notes') as any)
         .select(`
-          id, code, store_id, status, payment_status, shipped_at, created_at, shipping_fee,
+          id, code, store_id, status, payment_status, shipped_at, created_at, shipping_fee, shipping_cost,
           sales_note_items (
             id, quantity, returned_quantity, sort_order,
             order_items ( id, product_id, variant_id, unit_price, unit_cost, line_type )
@@ -227,8 +229,9 @@ export default function StoreDetailPage() {
           unitPrice: Number(oi?.unit_price) || 0,
           snapshotCost: oi?.unit_cost ?? null,
           lineType: oi?.line_type ?? null,
+          isRepair: oi?.is_repair ?? null,
         };
-      }));
+      }), sn.shipping_fee, sn.shipping_cost);
       const commission = biz ? biz.commission : 0;
       map[key].count += 1;
       map[key].revenue += rev;

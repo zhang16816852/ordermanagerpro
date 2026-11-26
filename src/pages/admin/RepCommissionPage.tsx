@@ -15,6 +15,9 @@ import {
 } from '@/components/ui/select';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { ArrowLeft, Search, ChevronRight, ChevronDown, Wallet, Percent, FileText, Store, CheckCircle2, Banknote, Undo2, CalendarClock } from 'lucide-react';
+import { StorePicker } from '@/components/ui/StorePicker';
+import { DateRangeFilter } from '@/components/ui/DateRangeFilter';
+import type { DateRangeValue } from '@/components/ui/DateRangeFilter';
 import { formatCurrency } from '@/lib/formatters';
 import { Skeleton } from '@/components/ui/skeleton';
 import { format } from 'date-fns';
@@ -31,6 +34,8 @@ type SalesNoteItem = {
     variant_id: string | null;
     unit_price: number;
     unit_cost: number;
+    line_type: string | null;
+    is_repair: boolean | null;
     product: { name: string; code: string | null } | null;
     product_variant: { name: string | null } | null;
   } | null;
@@ -44,6 +49,8 @@ type SalesNoteRecord = {
   payment_status: string;
   shipped_at: string | null;
   created_at: string;
+  shipping_fee: number | null;
+  shipping_cost: number | null;
   store: { name: string; code: string | null } | null;
   sales_note_items: SalesNoteItem[];
 };
@@ -68,13 +75,38 @@ export default function RepCommissionPage() {
   const { userId } = useParams<{ userId: string }>();
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
+  const [storeFilter, setStoreFilter] = useState<string[]>([]);
+
+  // 店家清單（供篩選用）
+  const { data: stores = [] } = useQuery<{ id: string; name: string; code: string }[]>({
+    queryKey: ['admin-rep-commission-stores'],
+    queryFn: async () => {
+      const { data, error } = await (supabase as any)
+        .from('stores')
+        .select('id, name, code')
+        .order('name');
+      if (error) throw error;
+      return data || [];
+    },
+  });
   const [statusFilter, setStatusFilter] = useState<'all' | 'paid' | 'unpaid'>('all');
   const [payoutStatusFilter, setPayoutStatusFilter] = useState<'all' | 'paid' | 'unpaid'>('all');
-  const [paymentDateFrom, setPaymentDateFrom] = useState('');
-  const [paymentDateTo, setPaymentDateTo] = useState('');
+  const [shippedDateFrom, setShippedDateFrom] = useState('');
+  const [shippedDateTo, setShippedDateTo] = useState('');
   const [payoutDateFrom, setPayoutDateFrom] = useState('');
   const [payoutDateTo, setPayoutDateTo] = useState('');
+
+  // DateRangeFilter 用的 Date 物件
+  const shippedDateRange: DateRangeValue = {
+    from: shippedDateFrom ? new Date(shippedDateFrom) : undefined,
+    to: shippedDateTo ? new Date(shippedDateTo) : undefined,
+  };
+  const payoutDateRange: DateRangeValue = {
+    from: payoutDateFrom ? new Date(payoutDateFrom) : undefined,
+    to: payoutDateTo ? new Date(payoutDateTo) : undefined,
+  };
   const [expandedNotes, setExpandedNotes] = useState<Set<string>>(new Set());
+  const [selectedNoteIds, setSelectedNoteIds] = useState<Set<string>>(new Set());
   const [payoutDialogOpen, setPayoutDialogOpen] = useState(false);
   const [payoutTargetId, setPayoutTargetId] = useState<string | null>(null);
   const [bulkDialogOpen, setBulkDialogOpen] = useState(false);
@@ -135,12 +167,14 @@ export default function RepCommissionPage() {
 
   const { wholesaleMap } = useVariantWholesale();
 
-  const getCost = useCallback((productId: string, variantId: string | null) => {
+  const getCost = useCallback((productId: string, variantId: string | null): number | null => {
     const exact = costLookup.get(`${productId}|${variantId ?? 'null'}`);
-    if (exact !== undefined) return exact;
+    if (exact !== undefined && exact > 0) return exact;
     const productLevel = costLookup.get(`${productId}|null`);
-    if (productLevel !== undefined) return productLevel;
-    return wholesaleMap.get(`${productId}|${variantId ?? ''}`) ?? 0;
+    if (productLevel !== undefined && productLevel > 0) return productLevel;
+    const wholesale = wholesaleMap.get(`${productId}|${variantId ?? ''}`);
+    if (wholesale !== undefined && wholesale > 0) return wholesale;
+    return null;
   }, [costLookup, wholesaleMap]);
 
   // 名下店家
@@ -167,12 +201,12 @@ export default function RepCommissionPage() {
       const { data, error } = await (supabase
         .from('sales_notes') as any)
         .select(`
-          id, code, store_id, status, payment_status, shipped_at, created_at,
+          id, code, store_id, status, payment_status, shipped_at, created_at, shipping_fee, shipping_cost,
           store:stores(name, code),
           sales_note_items(
             quantity,
             order_item:order_items(
-              product_id, variant_id, unit_price, unit_cost,
+              product_id, variant_id, unit_price, unit_cost, line_type, is_repair,
               product:products(name, code),
               product_variant:product_variants(name)
             )
@@ -180,7 +214,7 @@ export default function RepCommissionPage() {
         `)
         .in('store_id', assignedStoreIds)
         .in('status', ['shipped', 'received'])
-        .order('created_at', { ascending: false })
+        .order('shipped_at', { ascending: false, nullsFirst: false })
         .order('sort_order', { foreignTable: 'sales_note_items', ascending: true });
       if (error) throw error;
       return data || [];
@@ -303,18 +337,20 @@ export default function RepCommissionPage() {
   // 篩選
   const filteredNotes = useMemo(() => {
     const q = search.toLowerCase();
-    return salesNotes.filter(sn => {
+    return salesNotes
+      .filter(sn => {
+      if (storeFilter.length > 0 && !storeFilter.includes(sn.store_id)) return false;
       if (statusFilter === 'paid' && sn.payment_status !== 'paid') return false;
       if (statusFilter === 'unpaid' && sn.payment_status !== 'unpaid') return false;
       const payout = payoutMap.get(sn.id);
       if (payoutStatusFilter === 'paid' && !payout) return false;
       if (payoutStatusFilter === 'unpaid' && payout) return false;
-      const payEntry = paymentDateMap.get(sn.id);
-      if (paymentDateFrom) {
-        if (!payEntry || payEntry.transaction_date < paymentDateFrom) return false;
+      // 出貨日期篩選（取代收款登記日期，避免未收款的銷貨單被排除）
+      if (shippedDateFrom) {
+        if (!sn.shipped_at || sn.shipped_at < shippedDateFrom) return false;
       }
-      if (paymentDateTo) {
-        if (!payEntry || payEntry.transaction_date > paymentDateTo) return false;
+      if (shippedDateTo) {
+        if (!sn.shipped_at || sn.shipped_at > shippedDateTo + 'T23:59:59') return false;
       }
       if (payoutDateFrom) {
         if (!payout || payout.paid_date < payoutDateFrom) return false;
@@ -328,8 +364,18 @@ export default function RepCommissionPage() {
         if (!code.includes(q) && !storeName.includes(q)) return false;
       }
       return true;
+    })
+    .sort((a, b) => {
+      // 已選取的排前面
+      const aSelected = selectedNoteIds.has(a.id) ? 0 : 1;
+      const bSelected = selectedNoteIds.has(b.id) ? 0 : 1;
+      if (aSelected !== bSelected) return aSelected - bSelected;
+      // 然後按出貨日期新到舊
+      const da = a.shipped_at ? new Date(a.shipped_at).getTime() : 0;
+      const db = b.shipped_at ? new Date(b.shipped_at).getTime() : 0;
+      return db - da;
     });
-  }, [salesNotes, search, statusFilter, payoutStatusFilter, paymentDateFrom, paymentDateTo, payoutDateFrom, payoutDateTo, paymentDateMap, payoutMap]);
+  }, [salesNotes, search, storeFilter, statusFilter, payoutStatusFilter, shippedDateFrom, shippedDateTo, payoutDateFrom, payoutDateTo, paymentDateMap, payoutMap, selectedNoteIds]);
 
   // 計算每筆銷貨單的利潤/佣金
   const noteStats = useMemo(() => {
@@ -337,17 +383,49 @@ export default function RepCommissionPage() {
       let totalSales = 0;
       let totalProfit = 0;
       let totalCommission = 0;
+      const lineProfits: number[] = [];
       for (const item of sn.sales_note_items || []) {
         const oi = item.order_item;
         if (!oi) continue;
         const snapshotCost = Number((oi as any).unit_cost) || 0;
-        const cost = snapshotCost > 0 ? snapshotCost : getCost(oi.product_id, oi.variant_id ?? null);
-        const unitProfit = (Number(oi.unit_price) || 0) - cost;
+        const resolvedCost = snapshotCost > 0 ? snapshotCost : getCost(oi.product_id, oi.variant_id ?? null);
+        const costKnown = resolvedCost !== null;
+        const cost = costKnown ? (resolvedCost as number) : 0;
+        const lineType = (oi as any).line_type || 'sale';
+        const isRepair = (oi as any).is_repair === true;
         const qty = Number(item.quantity) || 0;
-        totalSales += (Number(oi.unit_price) || 0) * qty;
-        totalProfit += unitProfit * qty;
-        totalCommission += Math.max(0, unitProfit * qty) * ((repRole?.commission_rate || 0) / 100);
+        const unitPrice = Number(oi.unit_price) || 0;
+
+        if (lineType === 'exchange' && isRepair) continue;
+
+        let revenue: number;
+        let costAmount: number;
+        if (lineType === 'defective') {
+          revenue = -Math.abs(qty) * unitPrice;
+          costAmount = 0;
+        } else {
+          revenue = qty * unitPrice;
+          costAmount = costKnown ? qty * cost : 0;
+        }
+
+        const lineSales = unitPrice * Math.abs(qty) * (lineType === 'defective' || lineType === 'return' ? -1 : 1);
+        const lineProfit = (lineType !== 'defective' && !costKnown) ? 0 : revenue - costAmount;
+        totalSales += lineSales;
+        // 利潤含負數（負毛利會抵銷正利潤）
+        totalProfit += lineProfit;
+        // 佣金按淨利潤計算（負利潤按比例拆分，而非每項獨立取 max(0,...)）
+        // 暫存每項利潤，迴圈結束後統一計算
+        lineProfits.push(lineProfit);
       }
+      // 佣金 = 淨利潤 × 佣金比例（允許負值，負利潤會產生負佣金）
+      const netProfit = lineProfits.reduce((s, v) => s + v, 0);
+      // 運費納入利潤
+      const shippingFee = Number(sn.shipping_fee) || 0;
+      const shippingCost = Number(sn.shipping_cost) || 0;
+      totalSales += shippingFee;
+      totalProfit += shippingFee - shippingCost;
+      // 佣金按總利潤（含運費）計算
+      totalCommission = (netProfit + shippingFee - shippingCost) * ((repRole?.commission_rate || 0) / 100);
       return {
         ...sn,
         totalSales,
@@ -373,7 +451,7 @@ export default function RepCommissionPage() {
       totalCommission,
       noteCount: noteStats.length,
       totalPaid,
-      pendingCommission: Math.max(0, totalCommission - totalPaid),
+      pendingCommission: totalCommission - totalPaid,
       paidCount,
       payableCount,
     };
@@ -386,8 +464,8 @@ export default function RepCommissionPage() {
     : null;
 
   const payableNoteIds = useMemo(
-    () => noteStats.filter(n => n.totalCommission > 0 && !n.payout).map(n => n.id),
-    [noteStats],
+    () => noteStats.filter(n => selectedNoteIds.has(n.id) && !n.payout).map(n => n.id),
+    [noteStats, selectedNoteIds],
   );
 
   if (!userId) return null;
@@ -465,10 +543,10 @@ export default function RepCommissionPage() {
                 variant="outline"
                 size="sm"
                 onClick={() => setBulkDialogOpen(true)}
-                disabled={summary.payableCount === 0}
+                disabled={payableNoteIds.length === 0}
               >
                 <Banknote className="h-4 w-4 mr-1" />
-                批次登記發放（{summary.payableCount} 筆）
+                批次登記發放（{payableNoteIds.length} 筆）
               </Button>
             </div>
           </div>
@@ -492,47 +570,45 @@ export default function RepCommissionPage() {
             </Select>
             <div className="flex items-center gap-1.5">
               <CalendarClock className="h-4 w-4 text-muted-foreground shrink-0" />
-              <Input
-                type="date"
-                className="w-36 h-9 border-muted text-xs"
-                value={paymentDateFrom}
-                onChange={(e) => setPaymentDateFrom(e.target.value)}
+              <DateRangeFilter
+                value={shippedDateRange}
+                onChange={(v) => {
+                  setShippedDateFrom(v.from ? format(v.from, 'yyyy-MM-dd') : '');
+                  setShippedDateTo(v.to ? format(v.to, 'yyyy-MM-dd') : '');
+                }}
+                placeholder="出貨日期"
               />
-              <span className="text-muted-foreground text-xs">~</span>
-              <Input
-                type="date"
-                className="w-36 h-9 border-muted text-xs"
-                value={paymentDateTo}
-                onChange={(e) => setPaymentDateTo(e.target.value)}
-              />
-              <span className="text-muted-foreground text-xs">收款登記</span>
+              <span className="text-muted-foreground text-xs">出貨日期</span>
             </div>
             <div className="flex items-center gap-1.5">
               <Banknote className="h-4 w-4 text-muted-foreground shrink-0" />
-              <Input
-                type="date"
-                className="w-36 h-9 border-muted text-xs"
-                value={payoutDateFrom}
-                onChange={(e) => setPayoutDateFrom(e.target.value)}
-              />
-              <span className="text-muted-foreground text-xs">~</span>
-              <Input
-                type="date"
-                className="w-36 h-9 border-muted text-xs"
-                value={payoutDateTo}
-                onChange={(e) => setPayoutDateTo(e.target.value)}
+              <DateRangeFilter
+                value={payoutDateRange}
+                onChange={(v) => {
+                  setPayoutDateFrom(v.from ? format(v.from, 'yyyy-MM-dd') : '');
+                  setPayoutDateTo(v.to ? format(v.to, 'yyyy-MM-dd') : '');
+                }}
+                placeholder="發放日期"
               />
               <span className="text-muted-foreground text-xs">發放</span>
             </div>
             <div className="relative w-full lg:w-56">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
-                placeholder="搜尋單號或店鋪"
+                placeholder="搜尋單號"
                 className="pl-10 h-9"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
             </div>
+            <StorePicker
+              stores={stores.filter(s => assignedStoreIds.includes(s.id)).map(s => ({ id: s.id, name: s.name, code: s.code }))}
+              value={storeFilter}
+              onChange={(v) => setStoreFilter(Array.isArray(v) ? v : v ? [v] : [])}
+              multiple
+              placeholder="選擇店鋪..."
+              searchPlaceholder="搜尋店鋪名稱..."
+            />
           </div>
         </CardHeader>
         <CardContent>
@@ -547,7 +623,20 @@ export default function RepCommissionPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="w-8" />
+                    <TableHead className="w-8">
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4"
+                        checked={noteStats.filter(n => !payoutMap.get(n.id)).length > 0 && noteStats.filter(n => !payoutMap.get(n.id)).every(n => selectedNoteIds.has(n.id))}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setSelectedNoteIds(new Set(filteredNotes.filter(n => !payoutMap.get(n.id)).map(n => n.id)));
+                          } else {
+                            setSelectedNoteIds(new Set());
+                          }
+                        }}
+                      />
+                    </TableHead>
                     <TableHead>銷貨單號</TableHead>
                     <TableHead>店鋪</TableHead>
                     <TableHead>收款</TableHead>
@@ -572,6 +661,22 @@ export default function RepCommissionPage() {
                             setExpandedNotes(next);
                           }}
                         >
+                          <TableCell onClick={(e) => e.stopPropagation()} className="w-8">
+                            <input
+                              type="checkbox"
+                              className="h-4 w-4"
+                              disabled={!!payoutMap.get(sn.id)}
+                              checked={selectedNoteIds.has(sn.id)}
+                              onChange={(e) => {
+                                setSelectedNoteIds(prev => {
+                                  const next = new Set(prev);
+                                  if (e.target.checked) next.add(sn.id);
+                                  else next.delete(sn.id);
+                                  return next;
+                                });
+                              }}
+                            />
+                          </TableCell>
                           <TableCell>
                             {isExpanded ? <ChevronDown className="h-4 w-4 text-muted-foreground" /> : <ChevronRight className="h-4 w-4 text-muted-foreground" />}
                           </TableCell>
@@ -634,25 +739,51 @@ export default function RepCommissionPage() {
                           </TableCell>
                           <TableCell className="text-right">{formatCurrency(sn.totalSales)}</TableCell>
                           <TableCell className="text-right">
-                            <span className={sn.totalProfit >= 0 ? 'text-emerald-600' : 'text-destructive'}>
+                            <span className={sn.totalProfit < 0 ? 'text-destructive' : sn.totalProfit === 0 ? 'text-amber-600' : 'text-emerald-600'}>
                               {formatCurrency(sn.totalProfit)}
                             </span>
+                            {((Number(sn.shipping_fee) || 0) > 0 || (Number(sn.shipping_cost) || 0) > 0) && (
+                              <div className="text-[9px] text-muted-foreground">
+                                運費 ${Number(sn.shipping_fee) || 0} / 成本 ${Number(sn.shipping_cost) || 0}
+                              </div>
+                            )}
                           </TableCell>
                           <TableCell className="text-right font-medium">
-                            {formatCurrency(sn.totalCommission)}
+                            <span className={sn.totalCommission < 0 ? 'text-destructive' : sn.totalCommission === 0 ? 'text-amber-600' : ''}>
+                              {formatCurrency(sn.totalCommission)}
+                            </span>
                           </TableCell>
                         </TableRow>
                         {isExpanded && sn.sales_note_items?.map((item, idx) => {
                           const oi = item.order_item;
                           if (!oi) return null;
-                          const snapshotCost = Number(oi.unit_cost) || 0;
-                          const cost = snapshotCost > 0 ? snapshotCost : getCost(oi.product_id, oi.variant_id ?? null);
-                          const unitPrice = Number(oi.unit_price) || 0;
-                          const unitProfit = unitPrice - cost;
+                          const lineType = (oi as any).line_type || 'sale';
+                          const isRepair = (oi as any).is_repair === true;
                           const qty = Number(item.quantity) || 0;
-                          const lineSales = unitPrice * qty;
-                          const lineProfit = unitProfit * qty;
-                          const lineCommission = Math.max(0, lineProfit) * (commissionRate / 100);
+                          const unitPrice = Number(oi.unit_price) || 0;
+
+                          if (lineType === 'exchange' && isRepair) {
+                            return null; // 送修不顯示
+                          }
+
+                          const snapshotCost = Number(oi.unit_cost) || 0;
+                          const resolvedCost = snapshotCost > 0 ? snapshotCost : getCost(oi.product_id, oi.variant_id ?? null);
+                          const costKnown = resolvedCost !== null;
+                          const cost = costKnown ? (resolvedCost as number) : 0;
+
+                          let revenue: number;
+                          let costAmount: number;
+                          if (lineType === 'defective') {
+                            revenue = -Math.abs(qty) * unitPrice;
+                            costAmount = 0;
+                          } else {
+                            revenue = qty * unitPrice;
+                            costAmount = costKnown ? qty * cost : 0;
+                          }
+
+                          const lineSales = unitPrice * Math.abs(qty) * (lineType === 'defective' || lineType === 'return' ? -1 : 1);
+                          const lineProfit = (lineType !== 'defective' && !costKnown) ? 0 : revenue - costAmount;
+                          const lineCommission = lineProfit * (commissionRate / 100);
                           return (
                             <TableRow key={`${sn.id}-item-${idx}`} className="bg-muted/20">
                               <TableCell />
@@ -665,7 +796,7 @@ export default function RepCommissionPage() {
                                 )}
                               </TableCell>
                               <TableCell colSpan={5} className="text-xs text-muted-foreground">
-                                數量 ×{qty} ・ 單價 {formatCurrency(unitPrice)} ・ 成本 {formatCurrency(cost)}
+                                數量 ×{qty} ・ 單價 {formatCurrency(unitPrice)} ・ 成本 {costKnown ? formatCurrency(cost) : '成本未知'}
                               </TableCell>
                               <TableCell className="text-right text-sm">{formatCurrency(lineSales)}</TableCell>
                               <TableCell className="text-right text-sm">
@@ -673,10 +804,38 @@ export default function RepCommissionPage() {
                                   {formatCurrency(lineProfit)}
                                 </span>
                               </TableCell>
-                              <TableCell className="text-right text-sm font-medium">{formatCurrency(lineCommission)}</TableCell>
+                              <TableCell className="text-right text-sm font-medium">
+                                <span className={lineCommission < 0 ? 'text-destructive' : lineCommission === 0 ? 'text-amber-600' : ''}>
+                                  {formatCurrency(lineCommission)}
+                                </span>
+                              </TableCell>
                             </TableRow>
                           );
                         })}
+                        {/* 運費虛擬行 */}
+                        {((Number(sn.shipping_fee) || 0) > 0 || (Number(sn.shipping_cost) || 0) > 0) && (
+                          <TableRow className="bg-blue-50/30">
+                            <TableCell />
+                            <TableCell className="pl-8">
+                              <div className="text-sm font-medium text-blue-700">運費</div>
+                              <div className="text-xs text-muted-foreground">物流費用</div>
+                            </TableCell>
+                            <TableCell colSpan={5} className="text-xs text-muted-foreground">
+                              運費 ${Number(sn.shipping_fee) || 0} / 成本 ${Number(sn.shipping_cost) || 0}
+                            </TableCell>
+                            <TableCell className="text-right text-sm">{formatCurrency(Number(sn.shipping_fee) || 0)}</TableCell>
+                            <TableCell className="text-right text-sm">
+                              <span className={(Number(sn.shipping_fee) || 0) - (Number(sn.shipping_cost) || 0) < 0 ? 'text-destructive' : (Number(sn.shipping_fee) || 0) - (Number(sn.shipping_cost) || 0) === 0 ? 'text-amber-600' : 'text-emerald-600'}>
+                                {formatCurrency((Number(sn.shipping_fee) || 0) - (Number(sn.shipping_cost) || 0))}
+                              </span>
+                            </TableCell>
+                            <TableCell className="text-right text-sm font-medium">
+                              <span className={(Number(sn.shipping_fee) || 0) - (Number(sn.shipping_cost) || 0) < 0 ? 'text-destructive' : (Number(sn.shipping_fee) || 0) - (Number(sn.shipping_cost) || 0) === 0 ? 'text-amber-600' : ''}>
+                                {formatCurrency(((Number(sn.shipping_fee) || 0) - (Number(sn.shipping_cost) || 0)) * (commissionRate / 100))}
+                              </span>
+                            </TableCell>
+                          </TableRow>
+                        )}
                       </Fragment>
                     );
                   })}

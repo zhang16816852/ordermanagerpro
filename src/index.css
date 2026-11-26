@@ -844,6 +844,45 @@
   min-height: 140mm;
 }
 
+/* 手機響應式：避免固定紙張寬度造成水平溢位 */
+@media (max-width: 768px) {
+  .doc-receipt-web-preview {
+    max-width: 100% !important;
+  }
+
+  .doc-receipt-web-preview.doc-receipt-paginated .doc-page {
+    width: 100% !important;
+    min-height: auto !important;
+    margin: 0 0 16px !important;
+    border: 1px solid #ddd !important;
+    box-shadow: none !important;
+  }
+
+  .doc-receipt-web-preview.doc-receipt-paginated.print-middle-cut .doc-page {
+    width: 100% !important;
+    min-height: auto !important;
+  }
+
+  .doc-title {
+    padding: 0 8px !important;
+    font-size: 18px !important;
+  }
+
+  .doc-meta-row {
+    height: auto !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+  }
+
+  .doc-table {
+    font-size: 12px !important;
+  }
+
+  .doc-table tr {
+    height: 36px !important;
+  }
+}
+
 /* ===== End Doc Receipt Print Layout ===== */
 
 /* Safe area padding for iPhone bottom bar */

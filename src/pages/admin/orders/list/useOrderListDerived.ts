@@ -110,6 +110,7 @@ export function useOrderListDerived(params: UseOrderListDerivedParams): UseOrder
           unitPrice: i.unit_price,
           quantity: i.quantity,
           lineType: i.line_type,
+          isRepair: i.is_repair,
         }))
       ));
     }
@@ -170,7 +171,7 @@ const profitByOrderId = useMemo(() => {
       const lines = linesByOrder.get(order.id);
       if (!lines || lines.length === 0) continue;
       const gross = sumProfit(lines);
-      const biz = calcForStore(order.store_id, inputByOrder.get(order.id) ?? []);
+      const biz = calcForStore(order.store_id, inputByOrder.get(order.id) ?? [], order.shipping_fee, order.shipping_cost);
       if (biz) {
         const revenue = gross.revenue;
         out.set(order.id, {

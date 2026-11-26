@@ -27,6 +27,7 @@ const AdminRepairOrderDetail = lazy(() => import("@/pages/admin/repair-orders/de
 const AdminRepairParts = lazy(() => import("@/pages/admin/repair-parts/RepairPartsPage"));
 const AdminRepairPartQuickCreate = lazy(() => import("@/pages/admin/repair-parts/RepairPartQuickCreate"));
 const AdminReps = lazy(() => import("@/pages/admin/Reps"));
+const AdminAgentCorrections = lazy(() => import("@/pages/admin/agent-corrections/AgentCorrectionsPage"));
 const RepCommissionPage = lazy(() => import("@/pages/admin/RepCommissionPage"));
 const MyCommissionPage = lazy(() => import("@/pages/admin/MyCommissionPage"));
 const AdminLogistics = lazy(() => import("@/pages/admin/logistics/LogisticsPage"));
@@ -74,4 +75,5 @@ export const adminRoutes = [
   { path: "/admin/repair-parts", element: <Suspense fallback={<PageFallback />}><AdminRepairParts /></Suspense> },
   { path: "/admin/repair-parts/quick-create", element: <Suspense fallback={<PageFallback />}><AdminRepairPartQuickCreate /></Suspense> },
   { path: "/admin/repair-parts/:id/edit", element: <Suspense fallback={<PageFallback />}><AdminRepairPartQuickCreate /></Suspense> },
+  { path: "/admin/agent-corrections", element: <Suspense fallback={<PageFallback />}><AdminAgentCorrections /></Suspense> },
 ];

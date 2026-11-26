@@ -1,7 +1,13 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
+import { DndContext, closestCenter, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
+import { SortableContext, verticalListSortingStrategy, useSortable } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import type { DragEndEvent } from '@dnd-kit/core';
+import { GripVertical } from 'lucide-react';
+import { arrayMove } from '@dnd-kit/sortable';
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { cn } from '@/lib/utils';
@@ -23,12 +29,28 @@ import { EntryDialog } from "@/pages/admin/accounting/components/EntryDialog";
 import { AccountingEntry, AccountingEntryReference, Account, AccountingCategory } from "@/pages/admin/accounting/types";
 import { ParcelManager } from "@/components/shipping/ParcelManager";
 import { ProfitCell, type ProfitMode } from "@/components/shared/ProfitCell";
+import { useProductCostMap } from "@/hooks/useProductCost";
 import type { ProfitSummary } from "@/utils/grossProfit";
+
+function SortableSalesNoteRow({ item, children }: { item: SalesNoteItem; children: React.ReactNode }) {
+    const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: item.id });
+    const style = { transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.45 : 1 };
+    return (
+        <TableRow ref={setNodeRef} style={style} {...attributes}>
+            <TableCell {...listeners} className="cursor-grab active:cursor-grabbing w-8 text-center text-muted-foreground hover:text-foreground">
+                <GripVertical className="h-4 w-4 mx-auto" />
+            </TableCell>
+            {children}
+        </TableRow>
+    );
+}
 
 export interface SalesNoteItem {
     id: string;
     orderItemId?: string;
     orderCode?: string;
+    productId?: string | null;
+    variantId?: string | null;
     quantity: number;
     productName: string;
     productSku: string;
@@ -38,13 +60,13 @@ export interface SalesNoteItem {
     unitCost?: number | null;
     /** 該品項成本是否已知（false 時毛利不可計算） */
     costKnown?: boolean;
-    /** FIFO 成本配對狀態 */
+    /** Serial/Batch 成本配對狀態（product_batches 追蹤，非 FIFO 採購配對） */
     costMatchStatus?: string | null;
     sortOrder?: number;
     returnedQuantity?: number;
     lineType?: "sale" | "exchange" | "return" | "defective" | null;
     lineNote?: string | null;
-    isRepair?: boolean;
+    isRepair?: boolean | null;
 }
 
 export interface SalesNoteDetail {
@@ -92,6 +114,7 @@ interface SalesNoteDetailDialogProps {
     showSku?: boolean;
     enableCorrect?: boolean;
     parcelEditable?: boolean;
+    enableReorder?: boolean;
 }
 
 export function SalesNoteDetailDialog({
@@ -103,7 +126,8 @@ export function SalesNoteDetailDialog({
     enablePayment = false,
     showSku = true,
     enableCorrect = false,
-    parcelEditable = false
+    parcelEditable = false,
+    enableReorder = false
 }: SalesNoteDetailDialogProps) {
     const { user } = useAuth();
     const queryClient = useQueryClient();
@@ -121,6 +145,36 @@ export function SalesNoteDetailDialog({
             return 0;
         });
     }, [note?.items]);
+
+    // 拖曳排序用的本地 state
+    const [dragItems, setDragItems] = useState<SalesNoteItem[]>([]);
+    useEffect(() => {
+        setDragItems(sortedItems);
+    }, [sortedItems]);
+
+    const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
+
+    const handleDragEnd = async (event: DragEndEvent) => {
+        const { active, over } = event;
+        if (!over || active.id === over.id) return;
+        const oldIndex = dragItems.findIndex((i) => i.id === active.id);
+        const newIndex = dragItems.findIndex((i) => i.id === over.id);
+        if (oldIndex < 0 || newIndex < 0) return;
+        const reordered = arrayMove(dragItems, oldIndex, newIndex);
+        setDragItems(reordered);
+        // 持久化
+        try {
+            const payload = reordered.map((item, idx) => ({ id: item.id, sort_order: idx + 1 }));
+            await (supabase.rpc as any)('reorder_sales_note_items', { p_items: payload });
+            toast.success('排序已更新');
+        } catch (e) {
+            toast.error('排序更新失敗');
+            setDragItems(sortedItems); // 回滾
+        }
+    };
+
+    // 採購成本 (PO) 參考：業務店家的成本口徑不使用 PO 成本，但顯示作為備註
+    const { costOf: poCostOf } = useProductCostMap();
 
     const totalAmount = note ? note.items.reduce((sum, item) => {
       const qty = (item.lineType === 'return' || item.lineType === 'defective') ? -Math.abs(item.quantity || 0) : (item.quantity || 0);
@@ -431,22 +485,110 @@ export function SalesNoteDetailDialog({
 
                         {/* 電腦版表格 */}
                         <div className="hidden md:block rounded-md border overflow-hidden">
-                            <Table>
-                                <TableHeader className="bg-muted/50">
-                                    <TableRow>
-                                        <TableHead>產品名稱</TableHead>
-                                        <TableHead className="text-right">數量</TableHead>
-                                        {sortedItems[0]?.unitPrice !== undefined && (
-                                            <TableHead className="text-right">單價</TableHead>
-                                        )}
-                                        {sortedItems[0]?.unitCost !== undefined && (
-                                            <TableHead className="text-right">成本</TableHead>
-                                        )}
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {sortedItems.map((item) => (
-                                        <TableRow key={item.id}>
+                            {enableReorder ? (
+                                <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+                                    <SortableContext items={dragItems.map(i => i.id)} strategy={verticalListSortingStrategy}>
+                                        <Table>
+                                            <TableHeader className="bg-muted/50">
+                                                <TableRow>
+                                                    <TableHead className="w-8"></TableHead>
+                                                    <TableHead>產品名稱</TableHead>
+                                                    <TableHead className="text-xs">來源訂單</TableHead>
+                                                    <TableHead className="text-right">數量</TableHead>
+                                                    {dragItems[0]?.unitPrice !== undefined && (
+                                                        <TableHead className="text-right">單價</TableHead>
+                                                    )}
+                                                    {dragItems[0]?.unitCost !== undefined && (
+                                                        <TableHead className="text-right">成本</TableHead>
+                                                    )}
+                                                </TableRow>
+                                            </TableHeader>
+                                            <TableBody>
+                                                {dragItems.map((item) => (
+                                                    <SortableSalesNoteRow key={item.id} item={item}>
+                                                        <TableCell>
+                                                            <div className="font-medium product-name-cell">
+                                                                {item.variantName ? item.variantName : item.productName}
+                                                                {item.lineType === "exchange" && (item as any).isRepair && (
+                                                                    <Badge variant="outline" className="ml-2 bg-violet-50 text-violet-700 border-violet-200">送修</Badge>
+                                                                )}
+                                                                {item.lineType === "exchange" && !(item as any).isRepair && (
+                                                                    <Badge variant="outline" className="ml-2 bg-sky-50 text-sky-700 border-sky-200">換貨</Badge>
+                                                                )}
+                                                                {item.lineType === "return" && (
+                                                                    <Badge variant="outline" className="ml-2 bg-orange-50 text-orange-700 border-orange-300">退貨</Badge>
+                                                                )}
+                                                            </div>
+                                                            {showSku && <div className="text-xs text-muted-foreground font-mono mt-0.5">{item.productSku}</div>}
+                                                            {item.lineNote && <div className="text-xs text-muted-foreground mt-0.5">備註：{item.lineNote}</div>}
+                                                            {!!item.returnedQuantity && (
+                                                                <Badge variant="outline" className="mt-1 text-orange-600 border-orange-300 bg-orange-50">
+                                                                    已退 {item.returnedQuantity}
+                                                                </Badge>
+                                                            )}
+                                                        </TableCell>
+                                                        <TableCell className="text-xs font-mono text-muted-foreground">
+                                                            {item.orderCode || "-"}
+                                                        </TableCell>
+                                                        <TableCell className="text-right font-medium">{item.quantity}</TableCell>
+                                                        {item.unitPrice !== undefined && (
+                                                            <TableCell className="text-right text-muted-foreground">${item.unitPrice}</TableCell>
+                                                        )}
+                                                        {item.unitCost !== undefined && (
+                                                            <TableCell className="text-right text-muted-foreground">
+                                                                {item.costKnown === false ? (
+                                                                    <span className="text-amber-600" title="查無對照廠商或有效採購單，無法計算毛利">成本未知</span>
+                                                                ) : (
+                                                                    `$${item.unitCost}`
+                                                                )}
+                                                                {(() => {
+                                                                    const poCost = item.productId ? poCostOf(item.productId, item.variantId)?.cost : null;
+                                                                    if (poCost && poCost > 0 && item.costKnown === false) {
+                                                                        return <div className="text-[10px] text-muted-foreground mt-0.5">採購成本 (PO) ${poCost}</div>;
+                                                                    }
+                                                                    return null;
+                                                                })()}
+                                                                {item.costMatchStatus && item.costMatchStatus !== 'fifo_confirmed' && item.costMatchStatus !== 'confirmed' && item.costMatchStatus !== 'estimated' && (
+                                                                    <Badge variant="outline" className={cn(
+                                                                        "ml-1 text-[9px]",
+                                                                        costMatchColor(item.costMatchStatus)
+                                                                    )}>
+                                                                        {costMatchLabel(item.costMatchStatus)}
+                                                                    </Badge>
+                                                                )}
+                                                            </TableCell>
+                                                        )}
+                                                    </SortableSalesNoteRow>
+                                                ))}
+                                                {dragItems.length === 0 && (
+                                                    <TableRow>
+                                                        <TableCell colSpan={5} className="text-center py-8 text-muted-foreground italic">
+                                                            目前無任何品項
+                                                        </TableCell>
+                                                    </TableRow>
+                                                )}
+                                            </TableBody>
+                                        </Table>
+                                    </SortableContext>
+                                </DndContext>
+                            ) : (
+                                <Table>
+                                    <TableHeader className="bg-muted/50">
+                                        <TableRow>
+                                            <TableHead>產品名稱</TableHead>
+                                            <TableHead className="text-xs">來源訂單</TableHead>
+                                            <TableHead className="text-right">數量</TableHead>
+                                            {dragItems[0]?.unitPrice !== undefined && (
+                                                <TableHead className="text-right">單價</TableHead>
+                                            )}
+                                            {dragItems[0]?.unitCost !== undefined && (
+                                                <TableHead className="text-right">成本</TableHead>
+                                            )}
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {dragItems.map((item) => (
+                                            <TableRow key={item.id}>
                                             <TableCell>
                                                 <div className="font-medium product-name-cell">
                                                     {item.variantName ? item.variantName : item.productName}
@@ -468,6 +610,9 @@ export function SalesNoteDetailDialog({
                                                     </Badge>
                                                 )}
                                             </TableCell>
+                                            <TableCell className="text-xs font-mono text-muted-foreground">
+                                                {item.orderCode || "-"}
+                                            </TableCell>
                                             <TableCell className="text-right font-medium">{item.quantity}</TableCell>
                                             {item.unitPrice !== undefined && (
                                                 <TableCell className="text-right text-muted-foreground">${item.unitPrice}</TableCell>
@@ -479,6 +624,13 @@ export function SalesNoteDetailDialog({
                                                     ) : (
                                                         `$${item.unitCost}`
                                                     )}
+                                                    {(() => {
+                                                        const poCost = item.productId ? poCostOf(item.productId, item.variantId)?.cost : null;
+                                                        if (poCost && poCost > 0 && item.costKnown === false) {
+                                                            return <div className="text-[10px] text-muted-foreground mt-0.5">採購成本 (PO) ${poCost}</div>;
+                                                        }
+                                                        return null;
+                                                    })()}
                                                     {item.costMatchStatus && item.costMatchStatus !== 'fifo_confirmed' && item.costMatchStatus !== 'confirmed' && item.costMatchStatus !== 'estimated' && (
                                                         <Badge variant="outline" className={cn(
                                                             "ml-1 text-[9px]",
@@ -493,11 +645,12 @@ export function SalesNoteDetailDialog({
                                     ))}
                                 </TableBody>
                             </Table>
+                            )}
                         </div>
 
                         {/* 手機版卡片 */}
                         <div className="md:hidden space-y-3">
-                            {sortedItems.map((item) => (
+                            {dragItems.map((item) => (
                                 <Card key={item.id} className="rounded-xl shadow-none border-muted/60">
                                     <CardContent className="p-3 space-y-2 text-sm">
                                         <div className="font-medium flex flex-wrap gap-1 items-center product-name-cell">
@@ -510,6 +663,7 @@ export function SalesNoteDetailDialog({
                                             )}
                                         </div>
                                         {showSku && <div className="text-xs text-muted-foreground font-mono">{item.productSku}</div>}
+                                        {item.orderCode && <div className="text-xs text-muted-foreground font-mono">來源訂單：{item.orderCode}</div>}
                                         {item.lineNote && <div className="text-xs text-muted-foreground">備註：{item.lineNote}</div>}
                                         {!!item.returnedQuantity && (
                                             <div>
@@ -532,6 +686,12 @@ export function SalesNoteDetailDialog({
                                                 )}
                                             </div>
                                         )}
+                                        {item.costKnown === false && item.productId && (() => {
+                                            const poCost = poCostOf(item.productId, item.variantId)?.cost;
+                                            return poCost && poCost > 0 ? (
+                                                <div className="text-[10px] text-muted-foreground text-right">採購成本 (PO) ${poCost}</div>
+                                            ) : null;
+                                        })()}
                                     </CardContent>
                                 </Card>
                             ))}
@@ -570,12 +730,19 @@ export function SalesNoteDetailDialog({
                                         : '成本口徑：真實進貨成本（廠商對照／採購單）'}
                                 </div>
                             </div>
-                            <ProfitCell
+                            <div className="flex flex-col items-end gap-1">
+                              <ProfitCell
                                 summary={note.profit}
                                 mode={note.profitMode || 'gross'}
                                 commission={note.commission}
                                 repName={note.repName}
-                            />
+                              />
+                              {((Number(note.shipping_fee) || 0) > 0 || (Number(note.shipping_cost) || 0) > 0) && (
+                                <div className="text-[10px] text-muted-foreground">
+                                  運費 ${Number(note.shipping_fee) || 0} / 成本 ${Number(note.shipping_cost) || 0}
+                                </div>
+                              )}
+                            </div>
                         </div>
                     )}
 

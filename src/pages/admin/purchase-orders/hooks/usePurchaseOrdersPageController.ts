@@ -40,6 +40,7 @@ export function usePurchaseOrdersPageController() {
     status: searchParams.get('status') || undefined,
     dateFrom: searchParams.get('from') || undefined,
     dateTo: searchParams.get('to') || undefined,
+    productKeyword: searchParams.get('product') || undefined,
   });
 
   const [paidFilter, setPaidFilter] = useState<'all' | 'paid' | 'unpaid'>(
@@ -90,9 +91,9 @@ export function usePurchaseOrdersPageController() {
       const next = { ...prev, ...patch };
       setSearchParams((prevParams) => {
         const sp = new URLSearchParams(prevParams);
-        const keys: (keyof PurchaseOrderFilters)[] = ['supplierId', 'purpose', 'status', 'dateFrom', 'dateTo'];
+        const keys: (keyof PurchaseOrderFilters)[] = ['supplierId', 'purpose', 'status', 'dateFrom', 'dateTo', 'productKeyword'];
         keys.forEach((k) => {
-          const spKey = k === 'supplierId' ? 'supplier' : k === 'dateFrom' ? 'from' : k === 'dateTo' ? 'to' : k;
+          const spKey = k === 'supplierId' ? 'supplier' : k === 'dateFrom' ? 'from' : k === 'dateTo' ? 'to' : k === 'productKeyword' ? 'product' : k;
           const v = next[k];
           if (v && v !== 'all') sp.set(spKey, v);
           else sp.delete(spKey);

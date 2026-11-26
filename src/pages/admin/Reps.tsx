@@ -10,7 +10,7 @@ export default function AdminReps() {
   const c = useRepsController();
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 min-h-[calc(100vh-8rem)] flex flex-col">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold">業務管理</h1>
@@ -21,7 +21,7 @@ export default function AdminReps() {
       <Tabs value={c.activeTab} onValueChange={(v) => {
         c.setActiveTab(v);
         c.setSearchParams({ tab: v }, { replace: true });
-      }}>
+      }} className="flex-1 flex flex-col">
         <TabsList>
           <TabsTrigger value="reps" className="gap-1.5"><UserCog className="h-4 w-4" />業務列表</TabsTrigger>
           <TabsTrigger value="assign" className="gap-1.5"><StoreIcon className="h-4 w-4" />店家分配</TabsTrigger>
@@ -59,7 +59,7 @@ export default function AdminReps() {
           />
         </TabsContent>
 
-        <TabsContent value="costs" className="mt-4">
+        <TabsContent value="costs" className="mt-4 flex-1">
           <CostSettingsTab
             reps={c.reps}
             profileOf={c.profileOf}

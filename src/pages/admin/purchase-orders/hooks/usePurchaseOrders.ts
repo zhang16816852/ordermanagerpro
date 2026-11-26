@@ -33,6 +33,7 @@ export interface PurchaseOrderFilters {
   status?: string;
   dateFrom?: string;
   dateTo?: string;
+  productKeyword?: string;
 }
 
 /**
@@ -75,9 +76,24 @@ export function usePurchaseOrders(viewingOrderId?: string, filters?: PurchaseOrd
   const { data: orders = [], isLoading: ordersLoading } = useQuery({
     queryKey: ['purchase-orders', suppliers, filters],
     queryFn: async () => {
+      // 商品關鍵字篩選：先查 purchase_order_items 找出包含該商品的 PO ids
+      let poIdFilter: string[] | null = null;
+      if (filters?.productKeyword && filters.productKeyword.trim()) {
+        const kw = filters.productKeyword.trim();
+        // 使用 RPC 一次查詢（資料庫端 JOIN + DISTINCT，效率更高）
+        const { data: rpcData, error: rpcErr } = await (supabase as any).rpc('search_purchase_orders_by_product', { p_keyword: kw });
+        if (rpcErr) throw rpcErr;
+        const ids: string[] = (rpcData || []).map((r: any) => r.id as string);
+        if (ids.length === 0) return [];
+        poIdFilter = ids;
+      }
+
       let query = (supabase as any)
         .from('purchase_orders')
         .select('*');
+      if (poIdFilter) {
+        query = query.in('id', poIdFilter);
+      }
       if (filters?.supplierId && filters.supplierId !== 'all') {
         query = query.eq('supplier_id', filters.supplierId);
       }
