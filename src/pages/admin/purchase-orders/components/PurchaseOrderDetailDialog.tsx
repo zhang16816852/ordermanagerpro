@@ -21,6 +21,16 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { supabase } from '@/integrations/supabase/client';
 import { Plus, PackageCheck, CreditCard, Download, FileSpreadsheet, X, GripVertical, ArrowUpDown, ArrowUp, ArrowDown, Trash2, Search, Pencil, Link2 } from 'lucide-react';
 import { formatCurrency } from '@/lib/formatters';
@@ -296,9 +306,34 @@ export function PurchaseOrderDetailDialog({
     if (!onUpdateItem || !editingId) return;
     const d = rowDrafts[id];
     if (!d) return;
+    const item = localItems.find((i) => i.id === id);
+    const newQty = Math.max(1, d.quantity || 1);
+    const newCost = Math.max(0, d.unit_cost || 0);
+    // 若數量變更且有來源訂單，彈出手動分配對話框
+    if (item && (item.source_order_ids || []).length > 0 && newQty !== item.quantity) {
+      const init: Record<string, number> = {};
+      const sources = item.source_order_ids || [];
+      const qtys = item.source_quantities || {};
+      let remaining = newQty;
+      // 預設以「填滿訂單」為主：每張訂單份額 = min(剩餘未採購量, 剩餘)
+      for (const oid of sources) {
+        const prevQty = Number(qtys[oid] || 0);
+        // 保留原份額，但不超過新總量
+        init[oid] = Math.min(prevQty, remaining);
+        remaining -= init[oid];
+      }
+      // 若還有餘量，填入第一張
+      if (remaining > 0 && sources.length > 0) {
+        init[sources[0]] = (init[sources[0]] || 0) + remaining;
+      }
+      setAllocQtys(init);
+      setAllocTarget({ item, newQuantity: newQty });
+      setEditingId(null);
+      return;
+    }
     const prev = localItems;
     const next = localItems.map((i) =>
-      i.id === id ? { ...i, quantity: Math.max(1, d.quantity || 1), unit_cost: Math.max(0, d.unit_cost || 0) } : i
+      i.id === id ? { ...i, quantity: newQty, unit_cost: newCost } : i
     );
     setLocalItems(next);
     setEditingId(null);
@@ -339,6 +374,70 @@ export function PurchaseOrderDetailDialog({
     } catch {
       setLocalItems(prev);
     }
+  };
+
+  // per-item 解除綁定：只移除該品項的來源訂單，不影響整張 PO
+  const [unlinkTarget, setUnlinkTarget] = useState<{ item: PurchaseOrderItem; orderId: string } | null>(null);
+  const [allocTarget, setAllocTarget] = useState<{ item: PurchaseOrderItem; newQuantity: number } | null>(null);
+  const [allocQtys, setAllocQtys] = useState<Record<string, number>>({});
+  const handleConfirmAlloc = async () => {
+    if (!allocTarget || !onUpdateItem) return;
+    const { item, newQuantity } = allocTarget;
+    const sources = item.source_order_ids || [];
+    const newQtys: Record<string, number> = {};
+    for (const oid of sources) {
+      newQtys[oid] = Math.max(0, Number(allocQtys[oid] || 0));
+    }
+    const totalAlloc = Object.values(newQtys).reduce((s, v) => s + v, 0);
+    if (totalAlloc > newQuantity) {
+      toast.error(`分配總量（${totalAlloc}）超過採購數量（${newQuantity}）`);
+      return;
+    }
+    const prev = localItems;
+    const next = localItems.map((i) =>
+      i.id === item.id
+        ? {
+            ...i,
+            quantity: newQuantity,
+            unit_cost: Math.max(0, (rowDrafts[item.id]?.unit_cost ?? Number(item.unit_cost)) || 0),
+            source_order_ids: sources,
+            source_quantities: Object.keys(newQtys).length > 0 ? newQtys : null,
+          }
+        : i,
+    );
+    setLocalItems(next);
+    setAllocTarget(null);
+    try {
+      await onUpdateItem({ purchaseOrderId: order.id, items: toWritePayload(next) });
+    } catch {
+      setLocalItems(prev);
+    }
+  };
+
+  const handleUnlinkSourceFromItem = async (item: PurchaseOrderItem, orderId: string, removeQty: boolean) => {
+    if (!onUpdateItem) return;
+    const prev = localItems;
+    const newIds = (item.source_order_ids || []).filter((id) => id !== orderId);
+    const newQtys: Record<string, number> = { ...(item.source_quantities || {}) };
+    const removedQty = removeQty ? Number(newQtys[orderId] || 0) : 0;
+    delete newQtys[orderId];
+    const next = localItems.map((i) => {
+      if (i.id !== item.id) return i;
+      const newQty = removeQty ? Math.max(1, i.quantity - removedQty) : i.quantity;
+      return {
+        ...i,
+        quantity: newQty,
+        source_order_ids: newIds.length > 0 ? newIds : null,
+        source_quantities: Object.keys(newQtys).length > 0 ? newQtys : null,
+      };
+    });
+    setLocalItems(next);
+    try {
+      await onUpdateItem({ purchaseOrderId: order.id, items: toWritePayload(next) });
+    } catch {
+      setLocalItems(prev);
+    }
+    setUnlinkTarget(null);
   };
 
   const handleBindSources = async (binds: { orderId: string; quantity: number }[]) => {
@@ -604,7 +703,7 @@ export function PurchaseOrderDetailDialog({
                       <button
                         type="button"
                         title="解除與此訂單的採購關聯"
-                        onClick={() => onUnlinkOrder(id)}
+                        onClick={() => setUnlinkTarget({ item, orderId: id })}
                         className="text-muted-foreground hover:text-destructive"
                       >
                         <X className="h-3 w-3" />
@@ -1009,6 +1108,64 @@ export function PurchaseOrderDetailDialog({
         sourceOrderStoreMap={sourceOrderStoreMap}
         supplierMappingMap={supplierMappingMap}
       />
+      <AlertDialog open={!!unlinkTarget} onOpenChange={(open) => { if (!open) setUnlinkTarget(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>解除來源訂單綁定</AlertDialogTitle>
+            <AlertDialogDescription>
+              {unlinkTarget ? `訂單 ${sourceOrderMap[unlinkTarget.orderId] || unlinkTarget.orderId.slice(0, 8)}` : ''} — 解除後是否同時扣減採購數量？
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setUnlinkTarget(null)}>取消</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => unlinkTarget && handleUnlinkSourceFromItem(unlinkTarget.item, unlinkTarget.orderId, false)}
+            >
+              保留數量（只斷連結）
+            </AlertDialogAction>
+            <AlertDialogAction
+              onClick={() => unlinkTarget && handleUnlinkSourceFromItem(unlinkTarget.item, unlinkTarget.orderId, true)}
+            >
+              移除數量
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <Dialog open={!!allocTarget} onOpenChange={(open) => { if (!open) setAllocTarget(null); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>重新分配來源訂單份額</DialogTitle>
+            <DialogDescription>
+              採購數量已改為 {allocTarget?.newQuantity}，請手動填入每張訂單的份額（預設以填滿訂單為主）。
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            {(allocTarget?.item.source_order_ids || []).map((oid) => (
+              <div key={oid} className="flex items-center gap-3">
+                <span className="text-xs font-mono flex-1">{sourceOrderMap[oid] || oid.slice(0, 8)}</span>
+                <Input
+                  type="number"
+                  min={0}
+                  className="h-7 w-20 text-right"
+                  value={allocQtys[oid] ?? 0}
+                  onChange={(e) => {
+                    const v = parseInt(e.target.value, 10);
+                    setAllocQtys((q) => ({ ...q, [oid]: Number.isNaN(v) ? 0 : Math.max(0, v) }));
+                  }}
+                />
+              </div>
+            ))}
+            <div className="text-xs text-muted-foreground text-right">
+              已分配：{Object.values(allocQtys).reduce((s, v) => s + (v || 0), 0)} / {allocTarget?.newQuantity}
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="outline" size="sm" onClick={() => setAllocTarget(null)}>取消</Button>
+            <Button size="sm" onClick={handleConfirmAlloc}>確認</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
