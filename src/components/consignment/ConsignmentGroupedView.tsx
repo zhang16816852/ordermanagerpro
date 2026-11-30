@@ -7,6 +7,7 @@ import {
   buildPivotGroups,
   type CollapseApi,
   type ColumnMode,
+  type PartnerGroup,
   type ViewMode,
 } from './consignmentViewData';
 import type {
@@ -28,6 +29,7 @@ export interface ConsignmentGroupedViewProps<T extends ConsignmentViewOrder> {
     summary?: ConsignmentViewItemSummary
   ) => ReactNode;
   renderProductActions?: (product: ConsignmentProductRow) => ReactNode;
+  renderGroupActions?: (group: PartnerGroup<T>) => ReactNode;
   emptyState?: ReactNode;
 }
 
@@ -39,6 +41,7 @@ export function ConsignmentGroupedView<T extends ConsignmentViewOrder>({
   renderOrderActions,
   renderItemActions,
   renderProductActions,
+  renderGroupActions,
   emptyState,
 }: ConsignmentGroupedViewProps<T>) {
   const [viewMode, setViewMode] = useState<ViewMode>('orders');
@@ -120,12 +123,14 @@ export function ConsignmentGroupedView<T extends ConsignmentViewOrder>({
           onView={onView}
           renderOrderActions={renderOrderActions}
           renderItemActions={renderItemActions}
+          renderGroupActions={renderGroupActions}
         />
       ) : (
         <ConsignmentProductsView<T>
           pivotGroups={pivotGroups}
           columnMode={columnMode}
           renderProductActions={renderProductActions}
+          renderGroupActions={renderGroupActions}
         />
       )}
     </div>

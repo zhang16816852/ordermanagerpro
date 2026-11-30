@@ -4,7 +4,7 @@ import { Input } from '@/components/ui/input';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { CalendarDays, ChevronDown, ChevronRight, Search, X } from 'lucide-react';
 import { GroupFooter, PartnerHeader } from './consignmentViewParts';
-import type { ColumnMode, PivotGroup, PivotProduct } from './consignmentViewData';
+import type { ColumnMode, PartnerGroup, PivotGroup, PivotProduct } from './consignmentViewData';
 import type {
   ConsignmentProductDateCell,
   ConsignmentProductRow,
@@ -15,12 +15,14 @@ export interface ConsignmentProductsViewProps<T extends ConsignmentViewOrder> {
   pivotGroups: PivotGroup<T>[];
   columnMode: ColumnMode;
   renderProductActions?: (product: ConsignmentProductRow) => ReactNode;
+  renderGroupActions?: (group: PartnerGroup<T>) => ReactNode;
 }
 
 export function ConsignmentProductsView<T extends ConsignmentViewOrder>({
   pivotGroups,
   columnMode,
   renderProductActions,
+  renderGroupActions,
 }: ConsignmentProductsViewProps<T>) {
   const hasProductActions = !!renderProductActions;
   const [query, setQuery] = useState('');
@@ -102,7 +104,7 @@ export function ConsignmentProductsView<T extends ConsignmentViewOrder>({
           (columnMode === 'all' ? dates.length + 3 : 2) + (hasProductActions ? 1 : 0);
         return (
           <div key={`${group.kind}:${group.partnerId}`} className="border rounded-lg bg-card shadow-soft">
-            <PartnerHeader group={group} />
+            <PartnerHeader group={group} actions={renderGroupActions?.(group)} />
 
             {/* 桌機：商品 × 日期矩陣，日期為欄（ROW TITLE），儲存格＝該日給貨數 */}
             <div className="hidden md:block px-3 py-2 overflow-x-auto">

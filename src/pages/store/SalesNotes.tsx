@@ -21,6 +21,7 @@ import { useRepStoreAssignments } from '@/hooks/useRepStoreAssignments';
 import { useBusinessProfitCalculator, businessProfitSummary } from '@/hooks/useBusinessProfit';
 import { sumProfit, type ProfitLine, type ProfitSummary } from '@/utils/grossProfit';
 import { ConsignmentGroupedView } from '@/components/consignment/ConsignmentGroupedView';
+import { ConsignmentBatchReportDialog } from '@/components/consignment/ConsignmentBatchReportDialog';
 import type {
   ConsignmentViewOrder,
   ConsignmentViewStatus,
@@ -47,6 +48,7 @@ export default function StoreSalesNotes() {
 
   const [selectedNoteId, setSelectedNoteId] = useState<string | null>(null);
   const [reportItem, setReportItem] = useState<{ orderId: string; itemId: string } | null>(null);
+  const [batchOpen, setBatchOpen] = useState(false);
   const [quantity, setQuantity] = useState<number>(1);
   const [salePrice, setSalePrice] = useState<string>("");
   const [note, setNote] = useState<string>("");
@@ -286,9 +288,17 @@ export default function StoreSalesNotes() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">寄賣與銷貨</h1>
-        <p className="text-muted-foreground">回報店家寄賣商品銷售，並確認銷貨單收貨</p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">寄賣與銷貨</h1>
+          <p className="text-muted-foreground">回報店家寄賣商品銷售，並確認銷貨單收貨</p>
+        </div>
+        <Button
+          onClick={() => setBatchOpen(true)}
+          disabled={!storeId || orderList.length === 0}
+        >
+          <Send className="h-4 w-4 mr-1" /> 批次回報
+        </Button>
       </div>
 
       <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-4">
@@ -394,6 +404,15 @@ export default function StoreSalesNotes() {
           />
         </TabsContent>
       </Tabs>
+
+      <ConsignmentBatchReportDialog
+        open={batchOpen}
+        onOpenChange={setBatchOpen}
+        storeId={storeId || ''}
+        orders={orderList as any}
+        summaries={summaries}
+        createdById={user?.id || ''}
+      />
 
       <Dialog open={!!reportItem} onOpenChange={(open) => { if (!open) { setReportItem(null); setQuantity(1); } }}>
         <DialogContent>

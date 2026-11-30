@@ -32,6 +32,7 @@ export interface ConsignmentOrdersViewProps<T extends ConsignmentViewOrder> {
     item: ConsignmentViewItem,
     summary?: ConsignmentViewItemSummary
   ) => ReactNode;
+  renderGroupActions?: (group: PartnerGroup<T>) => ReactNode;
 }
 
 export function ConsignmentOrdersView<T extends ConsignmentViewOrder>({
@@ -43,12 +44,13 @@ export function ConsignmentOrdersView<T extends ConsignmentViewOrder>({
   onView,
   renderOrderActions,
   renderItemActions,
+  renderGroupActions,
 }: ConsignmentOrdersViewProps<T>) {
   return (
     <>
       {groups.map((group) => (
         <div key={`${group.kind}:${group.partnerId}`} className="border rounded-lg bg-card shadow-soft">
-          <PartnerHeader group={group} />
+          <PartnerHeader group={group} actions={renderGroupActions?.(group)} />
           <div className="p-2">{group.orders.map((order) => (
             <OrderBlock<T>
               key={order.id}

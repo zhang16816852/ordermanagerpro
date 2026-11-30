@@ -1,4 +1,5 @@
 import { Badge } from '@/components/ui/badge';
+import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Store, Factory, UnfoldVertical, FoldVertical } from 'lucide-react';
 import { formatCurrency } from '@/lib/formatters';
@@ -25,7 +26,7 @@ export function ReceivedBadge() {
   return <Badge variant="outline" className="border-green-500 text-green-600">已收貨</Badge>;
 }
 
-export function PartnerHeader<T>({ group }: { group: PartnerGroup<T> }) {
+export function PartnerHeader<T>({ group, actions }: { group: PartnerGroup<T>; actions?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-center gap-3 p-4 border-b bg-muted/20 rounded-t-lg">
       <div
@@ -45,6 +46,7 @@ export function PartnerHeader<T>({ group }: { group: PartnerGroup<T> }) {
         <p className="text-xs text-muted-foreground">寄賣 {group.orders.length} 單</p>
         <p className="font-bold text-primary">{formatCurrency(group.totalValue)}</p>
       </div>
+      {actions && <div className="shrink-0">{actions}</div>}
     </div>
   );
 }

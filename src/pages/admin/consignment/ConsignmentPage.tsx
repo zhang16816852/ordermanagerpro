@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useConsignment } from './hooks/useConsignment';
 import { OrderListTab } from './components/OrderListTab';
 import { ConsignmentGroupedView } from '@/components/consignment/ConsignmentGroupedView';
+import { ConsignmentBatchReportDialog } from '@/components/consignment/ConsignmentBatchReportDialog';
 import { CreateOrderDialog } from './components/CreateOrderDialog';
 import { OrderDetailDialog } from './components/OrderDetailDialog';
 import { ReportsTab } from './components/ReportsTab';
@@ -11,15 +12,19 @@ import { DocImportDialog } from '@/components/orders/DocImportDialog';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { usePageHeader } from '@/components/layout/PageHeaderContext';
-import { Plus, ClipboardList, ClipboardCheck, ListOrdered, Building2, FileUp } from 'lucide-react';
+import { useAuth } from '@/hooks/useAuth';
+import { Plus, ClipboardList, ClipboardCheck, ListOrdered, Building2, FileUp, Send } from 'lucide-react';
 
 export default function AdminConsignment() {
+  const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState(searchParams.get('tab') || 'orders');
   const [view, setView] = useState<string>(searchParams.get('view') || 'list');
   const [createOpen, setCreateOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [viewingOrder, setViewingOrder] = useState<ConsignmentOrder | null>(null);
+  const [batchOpen, setBatchOpen] = useState(false);
+  const [batchStoreId, setBatchStoreId] = useState<string | null>(null);
   const {
     orders,
     ordersLoading,
@@ -113,6 +118,19 @@ export default function AdminConsignment() {
               summaries={orderSummaries}
               onView={(order) => setViewingOrder(order)}
               isLoading={ordersLoading}
+              renderGroupActions={(group) => (
+                group.kind === 'store' ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="text-blue-600 border-blue-500 hover:bg-blue-50"
+                    onClick={() => { setBatchStoreId(group.partnerId); setBatchOpen(true); }}
+                    disabled={!group.orders.some((o) => (o as any).received_at && o.status === 'active')}
+                  >
+                    <Send className="h-3.5 w-3.5 mr-1" /> 批次回報
+                  </Button>
+                ) : null
+              )}
             />
           ) : (
             <OrderListTab
@@ -144,6 +162,15 @@ export default function AdminConsignment() {
       <OrderDetailDialog
         order={viewingOrder}
         onClose={() => setViewingOrder(null)}
+      />
+
+      <ConsignmentBatchReportDialog
+        open={batchOpen}
+        onOpenChange={(o) => { setBatchOpen(o); if (!o) setBatchStoreId(null); }}
+        storeId={batchStoreId || ''}
+        orders={(orders || []).filter((o: any) => (o.store?.id || o.store_id) === batchStoreId) as any}
+        summaries={orderSummaries}
+        createdById={user?.id || ''}
       />
     </div>
   );
