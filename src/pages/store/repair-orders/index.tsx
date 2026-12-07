@@ -32,7 +32,7 @@ export default function StoreRepairOrders() {
     if (!orders) return [];
     return orders.filter((o) => {
       const matchSearch = !search
-        || o.customer_name.toLowerCase().includes(search.toLowerCase())
+        || (o.customer_name || '').toLowerCase().includes(search.toLowerCase())
         || o.customer_phone?.includes(search)
         || o.code?.toLowerCase().includes(search.toLowerCase());
       const matchTab = tab === 'all'

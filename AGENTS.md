@@ -1,5 +1,39 @@
 # Order Manager Pro — 專案記憶
 
+## 近期變更（PO FIFO Phase 5 歷史回補，2026-12-07）
+
+- **目的**：回補歷史 pending_match movements 到 PO items，修復 over-consumed PO items。
+- **Migration**：`supabase/migrations/20261127000005_po_fifo_phase5_backfill.sql`（已套用遠端）。
+- **Step 1 修復 over-consumed**：2 筆 PO items（`received_quantity=-1`）設為 `received_quantity=0`、`quantity=0`（consumed=0 → over-consumed 解除）。
+- **Step 2 回補**：以 FIFO 順序（PO received_date, created_at, poi.id）遍歷所有有可用庫存的 PO items，呼叫 `_backfill_match_po_items`。
+- **結果**：
+  - pending_match movements：96 → 34（62 筆匹配）
+  - matched movements：7 → 69
+  - inventory_movement_po_allocations：0 → 69
+  - over-consumed PO items：2 → 0
+  - 剩餘 34 筆 pending 為無可用 PO stock（suspense），正常。
+- **驗證**：遠端查詢確認 counts 正確。
+
+## 近期變更（PO FIFO Phase 4 前端退役 Plan A，2026-12-07）
+
+- **目的**：將庫存明細的 PO code 顯示從 Plan A（間接解析 `source_quantities`）切換為實際扣減 PO（`matched_po_item_id → purchase_order_items → purchase_orders`）。
+- **`useInventory.ts`**：
+  - SELECT 新增 `matched_po_item:purchase_order_items!matched_po_item_id (id, purchase_order_id, purchase_orders:purchase_order_id (id, supplier_order_number))`。
+  - Mapping 新增 `matchedPoItemId` 欄位；`purchaseOrderCode` / `purchaseOrderId` 優先使用 `matched_po_item` 的資料（Phase 1+ movement），再 fallback 到 batch/purchase_order。
+  - **移除 Plan A 間接解析**：刪除 `get_po_codes_for_order_items` RPC 呼叫、`candidateIds`/`poMap` 邏輯；歷史無 `matched_po_item_id` 的 movement 顯示 `'-'`（Phase 5 backfill 後補齊）。
+- **`MovementsDialog.tsx`**：採購單號欄位改為只顯示實際 `purchaseOrderCode`（PoRemainingBadge 或 code），移除 Plan A tooltip「涵蓋此訂單的採購單（非實際扣減的採購單）」。
+- **驗證**：`npm run typecheck` 0 errors、`npm run lint` 0 errors（81 warnings 皆既有）、`npm run build` 通過。
+
+## 近期變更（PO FIFO Phase 0 schema，2026-12-02）
+
+- **目的**：Plan B Phase 0，為出貨庫存異動建立「實際扣減採購單」追蹤基礎，後續取代 Plan A 的 `source_quantities` 間接推算。
+- **Migration `20261127000001_po_fifo_phase0_schema.sql`（已套用遠端）**：
+  - `inventory_movements` 新增 `matched_po_item_id UUID REFERENCES purchase_order_items(id)` + partial index `idx_invmov_matched_po_item`（`WHERE matched_po_item_id IS NOT NULL`）。
+  - `order_items` 新增 `cost_source_po_item_id UUID REFERENCES purchase_order_items(id)` + partial index `idx_order_items_cost_source_po_item`。
+  - 新表 `inventory_movement_po_allocations`（`movement_id` FK CASCADE、`po_item_id` FK、`matched_quantity CHECK >0`、`unit_cost NUMERIC(14,2)`、`matched_at`、`matched_by→profiles`、UNIQUE(movement_id,po_item_id)）+ `idx_impa_movement`/`idx_impa_po_item` + RLS（`authenticated_view_impa` SELECT、`admins_manage_impa` ALL admin）。
+- **相容性**：`product_batches`/`matched_batch_id` 保留給序號/批號追蹤（雙軌並存）；未改 RPC/前端行為。
+- **驗證**：遠端結構查詢確認欄位、索引、RLS、constraints 全數就位。
+
 ## 近期變更（correct_sales_note Phase 4 未收款引用修復，2026-11-18）
 
 - **目的**：修復 `correct_sales_note` Phase 4 價格更新時不檢查其他已收款銷貨單引用的問題。
@@ -1110,6 +1144,7 @@ App 啟動 → CacheService.init()（src/services/cacheService.ts）
 - `inventory_movements` BEFORE INSERT trigger 自動同步 `product_inventory` 餘額
 - `source_type` CHECK 約束綁定單據 FK（purchase_orders / sales_notes / consignment_orders）
 - `sales_note_items.inventory_source_type` 逐項記錄庫存來源（self / supplier_consignment / store_consignment）
+- **PO FIFO 配對追蹤（Phase 0，2026-12-02，migration `20261127000001`）**：`inventory_movements.matched_po_item_id`（→purchase_order_items）＋`order_items.cost_source_po_item_id`＋新表 `inventory_movement_po_allocations`（movement↔po_item 多對多分配、`matched_quantity/unit_cost`、RLS admin manage/authenticated view）；`product_batches`/`matched_batch_id` 保留序號/批號雙軌。Phase 1+ 將在出貨 RPC 寫入實際扣減 PO。
 - **採購防重複（2026-09-01）**：`purchase_order_items.source_quantities`（jsonb `{orderId: 數量}`）記錄來源訂單貢獻量；「轉採購單」前端依此扣除已採購量（`purchasedByOrderKey`），`unlink_orders_from_purchase_order` RPC 解除連結時精確扣減未收貨數量（舊多來源 NULL 資料只解除不扣量）；採購單明細與訂單列表 batch 皆可「解除採購」
 - **採購品項排序（2026-09-08，migration `20260908000000`）**：`purchase_order_items` 新增 `sort_order`；既有資料 backfill 預設＝每張採購單依變體名稱（無變體回退產品名稱）降冪；新/匯入品項取現有 `MAX(sort_order)+1` 排末尾。前端採購單詳情表格支援 **dnd-kit 拖曳調整**（`GripVertical` 拖柄）＋**點「產品名稱」表頭循環 default→昇冪→降冪→default**（鏡像 `OrderItemsTable`；排序基準 `variant.name ?? product.name`），皆經 `onReorder` 走 RPC `reorder_purchase_order_items(p_items jsonb)`（SECURITY DEFINER，僅 admin）以 index+1 批次持久化；`cancelled` 單停用。
 - 關鍵 RPC：`ship_from_pool`、`direct_ship_order`、`create_order_with_sales_note`、`delete_sales_note`、`correct_sales_note`、`receive_purchase_items`、`adjust_inventory`、`recalculate_inventory`、`unlink_orders_from_purchase_order`、`remove_items_from_shipping_pool`、`process_sales_note_return`、`process_purchase_return`、`delete_order_if_unadopted`

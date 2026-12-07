@@ -12,11 +12,11 @@ export interface RepairAccountingPrefill {
   description?: string;
 }
 
-export type DocType = 'sales_note' | 'purchase_order' | 'repair_order';
+export type DocType = 'sales_note' | 'purchase_order' | 'repair_order' | 'manual';
 
 export interface DocItem {
   docType: DocType;
-  docId: string;
+  docId: string | null;
   code: string;
   name: string;
   date: string;
@@ -28,6 +28,7 @@ export const DOC_TYPE_LABELS: Record<DocType, string> = {
   sales_note: '銷貨單',
   purchase_order: '採購單',
   repair_order: '維修單',
+  manual: '手動項目',
 };
 
 export interface EntryPrefill {

@@ -250,7 +250,8 @@ export type Database = {
           entry_id: string
           id: string
           item_name: string | null
-          reference_id: string
+          note: string | null
+          reference_id: string | null
           reference_type: string
         }
         Insert: {
@@ -259,7 +260,8 @@ export type Database = {
           entry_id: string
           id?: string
           item_name?: string | null
-          reference_id: string
+          note?: string | null
+          reference_id?: string | null
           reference_type: string
         }
         Update: {
@@ -268,7 +270,8 @@ export type Database = {
           entry_id?: string
           id?: string
           item_name?: string | null
-          reference_id?: string
+          note?: string | null
+          reference_id?: string | null
           reference_type?: string
         }
         Relationships: [

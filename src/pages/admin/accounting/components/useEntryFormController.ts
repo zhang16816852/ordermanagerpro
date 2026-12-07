@@ -103,6 +103,7 @@ export interface EntryFormController {
   setConsumeReferenceId: (v: string) => void;
   setPaymentAmount: (v: string) => void;
   addDocItem: (item: DocCandidate) => void;
+  addManualDocItem: (name: string, amount: number) => void;
   removeDocItem: (index: number) => void;
   updateDocAmount: (index: number, val: string) => void;
   togglePayoutNote: (id: string) => void;
@@ -205,7 +206,7 @@ export function useEntryFormController(props: EntryFormProps): EntryFormControll
       setDocItems(entry.references.map(ref => ({
         docType: (ref.reference_type || 'sales_note') as DocType,
         docId: ref.reference_id,
-        code: ref.item_name?.split(' ')[0] || ref.reference_id.slice(0, 8),
+        code: ref.reference_id ? (ref.item_name?.split(' ')[0] || ref.reference_id.slice(0, 8)) : (ref.item_name || '手動'),
         name: ref.item_name || '',
         date: entry.transaction_date,
         originalAmount: ref.amount_applied,
@@ -389,6 +390,21 @@ export function useEntryFormController(props: EntryFormProps): EntryFormControll
       // 讓後續依合計符號判定 income／expense 時可正確分流。
       // 不可用 Math.abs：會把退貨單翻成與正常採購相同的支出方向。
       amountApplied: isPurchase ? -(item.amount || 0) : (item.amount || 0),
+    }];
+    setDocItems(next);
+    setDescription(prev => isAutoDescription(prev) ? buildDocItemsDescription(next) : prev);
+  };
+
+  const addManualDocItem = (name: string, amount: number) => {
+    const trimmed = name.trim() || '手動項目';
+    const next = [...docItems, {
+      docType: 'manual' as DocType,
+      docId: null,
+      code: trimmed,
+      name: trimmed,
+      date: format(new Date(), 'yyyy-MM-dd'),
+      originalAmount: amount,
+      amountApplied: amount,
     }];
     setDocItems(next);
     setDescription(prev => isAutoDescription(prev) ? buildDocItemsDescription(next) : prev);
@@ -602,6 +618,7 @@ export function useEntryFormController(props: EntryFormProps): EntryFormControll
     consumeReferenceId,
     setPaymentAmount,
     addDocItem,
+    addManualDocItem,
     removeDocItem,
     updateDocAmount,
     togglePayoutNote,

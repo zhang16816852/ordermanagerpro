@@ -43,10 +43,11 @@ export default function AdminRepairOrders() {
     if (!orders) return [];
     return orders.filter((o) => {
       const matchSearch = !search
-        || o.customer_name.toLowerCase().includes(search.toLowerCase())
-        || o.customer_phone?.includes(search)
-        || o.code?.toLowerCase().includes(search.toLowerCase())
-        || o.device_imei?.includes(search);
+        || (o.customer_name || '').toLowerCase().includes(search.toLowerCase())
+        || (o.customer_phone || '').includes(search)
+        || (o.code || '').toLowerCase().includes(search.toLowerCase())
+        || (o.device_imei || '').includes(search)
+      || (o.store?.name || '').toLowerCase().includes(search.toLowerCase());
       let matchTab = true;
       if (tab === 'pending') {
         matchTab = isRepairOrderAcceptable(o.status) && (!o.assigned_to || o.assigned_to === userId);

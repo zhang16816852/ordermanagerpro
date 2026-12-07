@@ -636,7 +636,7 @@ export function usePurchaseOrders(viewingOrderId?: string, filters?: PurchaseOrd
       // 若不檢查就會送出「金額涵蓋 N 張單、reference 只剩 M 筆」的分錄。
       const orderSet = new Set(orderIds);
       const keptRefs = (references ?? []).filter(
-        (r) => r.reference_type === 'purchase_order' && orderSet.has(r.reference_id),
+        (r) => r.reference_type === 'purchase_order' && !!r.reference_id && orderSet.has(r.reference_id as string),
       );
 
       if (keptRefs.length !== orderIds.length) {
@@ -647,7 +647,7 @@ export function usePurchaseOrders(viewingOrderId?: string, filters?: PurchaseOrd
         );
       }
 
-      const refIds = keptRefs.map((r) => r.reference_id);
+      const refIds = keptRefs.map((r) => r.reference_id as string);
       if (new Set(refIds).size !== refIds.length) {
         throw new Error('同一張採購單出現重複的單據參考，請重新開啟付款視窗');
       }

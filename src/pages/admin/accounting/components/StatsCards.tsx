@@ -31,7 +31,7 @@ export function StatsCards({ entries, accounts }: StatsCardsProps) {
   const settlementCount = entries.filter(e => e.type === 'settlement').length;
 
   return (
-    <div className="grid gap-4 md:grid-cols-5">
+    <div className="grid gap-4 grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
           <CardTitle className="text-sm font-medium">總收入</CardTitle>
@@ -74,7 +74,7 @@ export function StatsCards({ entries, accounts }: StatsCardsProps) {
         <CardContent>
           <div className="text-2xl font-bold">{formatCurrency(totalBalance, totalBalanceCurrency)}</div>
           {hasMultipleCurrencies && (
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-muted-foreground truncate" title={foreignEntries.map(([c, b]) => `${c} ${formatCurrency(b, c)}`).join(' / ')}>
               多幣別（未換算）：{foreignEntries.map(([c, b]) => `${c} ${formatCurrency(b, c)}`).join(' / ')}
             </p>
           )}

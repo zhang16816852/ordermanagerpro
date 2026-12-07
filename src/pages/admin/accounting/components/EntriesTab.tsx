@@ -16,6 +16,29 @@ import { formatCurrency } from '@/lib/formatters';
 
 function entryViewableRefs(entry: AccountingEntry): ViewableReference[] {
   if (entry.references && entry.references.length > 0) {
+    return entry.references
+      .filter((ref) => !!ref.reference_id) // manual 項目無單據，不可查看
+      .map((ref) => ({
+        reference_type: ref.reference_type,
+        reference_id: ref.reference_id,
+        item_name: ref.item_name,
+        amount_applied: ref.amount_applied,
+      }));
+  }
+  if (entry.reference_type && entry.reference_id) {
+    return [{
+      reference_type: entry.reference_type,
+      reference_id: entry.reference_id,
+      item_name: entry.counterparty_name,
+      amount_applied: entry.amount,
+    }];
+  }
+  return [];
+}
+
+// 顯示用：包含 manual 項目（無單據），供「關聯單據」dialog 列出
+function entryAllRefs(entry: AccountingEntry): ViewableReference[] {
+  if (entry.references && entry.references.length > 0) {
     return entry.references.map((ref) => ({
       reference_type: ref.reference_type,
       reference_id: ref.reference_id,
@@ -23,7 +46,7 @@ function entryViewableRefs(entry: AccountingEntry): ViewableReference[] {
       amount_applied: ref.amount_applied,
     }));
   }
-  if (entry.reference_type && entry.reference_id) {
+  if (entry.reference_type) {
     return [{
       reference_type: entry.reference_type,
       reference_id: entry.reference_id,
@@ -89,15 +112,20 @@ function EntryDescription({ entry }: { entry: AccountingEntry }) {
     );
   }
 
-  const refs = entryViewableRefs(entry);
-  if (refs.length > 0) {
+  // 顯示用：包含 manual 項目（無單據）；檢視用 entryViewableRefs 已過濾
+  const displayRefs = (entry.references && entry.references.length > 0)
+    ? entry.references
+    : (entry.reference_type && entry.reference_id
+        ? [{ reference_type: entry.reference_type, reference_id: entry.reference_id, item_name: entry.counterparty_name, amount_applied: entry.amount } as any]
+        : []);
+  if (displayRefs.length > 0) {
     return (
       <div className="flex items-center gap-1 text-sm text-muted-foreground">
         <FileText className="h-3 w-3 shrink-0" />
-        {refs.length === 1 ? (
-          <span className="truncate block max-w-[200px]">{refs[0].item_name || entry.description || '-'}</span>
+        {displayRefs.length === 1 ? (
+          <span className="truncate block max-w-[200px]">{displayRefs[0].item_name || entry.description || '-'}</span>
         ) : (
-          <span>關聯 {refs.length} 筆單據</span>
+          <span>關聯 {displayRefs.length} 筆項目</span>
         )}
       </div>
     );
@@ -151,12 +179,13 @@ export function EntriesTab({
 
   const canView = !!(onViewReference || onViewReferences);
   const openEntryRefs = (entry: AccountingEntry) => {
-    const refs = entryViewableRefs(entry);
-    if (refs.length === 0) return;
-    if (refs.length === 1) {
-      onViewReference?.(refs[0].reference_type, refs[0].reference_id);
+    const viewable = entryViewableRefs(entry);
+    if (viewable.length === 0) return;
+    const all = entryAllRefs(entry);
+    if (all.length === 1 && all[0].reference_id) {
+      onViewReference?.(all[0].reference_type as string, all[0].reference_id as string);
     } else {
-      onViewReferences?.(refs);
+      onViewReferences?.(all);
     }
   };
   const hasViewableRefs = (entry: AccountingEntry) => entryViewableRefs(entry).length > 0;

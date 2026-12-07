@@ -127,19 +127,21 @@ export default function AdminAccounting() {
           return next;
         }, { replace: true });
       }} className="space-y-4">
-        <TabsList className="bg-muted/50 p-1">
-          <TabsTrigger value="entries">收支明細</TabsTrigger>
-          <TabsTrigger value="accounts">帳戶管理</TabsTrigger>
-          <TabsTrigger value="categories">收支類型</TabsTrigger>
-          <TabsTrigger value="currency-fifo">外幣 FIFO</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="entries" className="space-y-4">
-          <div className="flex justify-end">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
+          <TabsList className="bg-muted/50 p-1">
+            <TabsTrigger value="entries">收支明細</TabsTrigger>
+            <TabsTrigger value="accounts">帳戶管理</TabsTrigger>
+            <TabsTrigger value="categories">收支類型</TabsTrigger>
+            <TabsTrigger value="currency-fifo">外幣 FIFO</TabsTrigger>
+          </TabsList>
+          {activeTab === 'entries' && (
             <Button onClick={() => { setEditingEntry(null); setPayingEntry(null); setEntryDialogOpen(true); }} size="sm">
               <Plus className="h-4 w-4 mr-2" /> 新增記錄
             </Button>
-          </div>
+          )}
+        </div>
+
+        <TabsContent value="entries" className="space-y-4">
           <EntriesTab
             entries={entries}
             isLoading={isLoadingEntries}
@@ -372,7 +374,8 @@ export default function AdminAccounting() {
         open={!!viewingReferences && !viewingReference}
         onOpenChange={(open) => { if (!open) setViewingReferences(null); }}
         onOpenRef={(ref) => {
-          setViewingReference({ referenceType: ref.reference_type, referenceId: ref.reference_id });
+          if (!ref.reference_id) return;
+          setViewingReference({ referenceType: ref.reference_type as string, referenceId: ref.reference_id as string });
         }}
       />
     </div>

@@ -704,9 +704,14 @@ export function SalesNoteDetailDialog({
                             <ParcelManager
                                 docType="sales_note"
                                 docId={note.id}
-                                editable={parcelEditable}
+                                editable={parcelEditable && note.payment_status !== 'paid'}
                                 deliveryType={note.delivery_type}
                             />
+                            {note.payment_status === 'paid' && parcelEditable && (
+                                <p className="text-xs text-amber-600 mt-2">
+                                    此銷貨單已收款，運費/包裹不可修改（避免影響已入帳金額）。
+                                </p>
+                            )}
                         </div>
                     )}
 

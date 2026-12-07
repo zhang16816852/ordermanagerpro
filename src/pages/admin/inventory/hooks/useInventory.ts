@@ -268,6 +268,14 @@ export function useInventoryMovements(productId: string | null, variantId: strin
                             id,
                             supplier_order_number
                         )
+                    ),
+                    matched_po_item:purchase_order_items!matched_po_item_id (
+                        id,
+                        purchase_order_id,
+                        purchase_orders:purchase_order_id (
+                            id,
+                            supplier_order_number
+                        )
                     )
                 `)
                 .eq('product_id', productId)
@@ -294,11 +302,12 @@ export function useInventoryMovements(productId: string | null, variantId: strin
                 variantId: m.variant_id || null,
                 batchId: m.batch_id || null,
                 matchedBatchId: m.matched_batch_id || null,
+                matchedPoItemId: m.matched_po_item_id || null,
                 orderItemId: m.order_item_id || null,
                 unitCost: m.unit_cost,
-                purchaseOrderCode: (m.batch?.purchase_orders?.supplier_order_number || m.matched_batch?.purchase_orders?.supplier_order_number || m.purchase_order?.supplier_order_number || (m.purchase_order_id ? String(m.purchase_order_id).slice(0, 8) : null)) || null,
+                purchaseOrderCode: (m.matched_po_item?.purchase_orders?.supplier_order_number || m.batch?.purchase_orders?.supplier_order_number || m.matched_batch?.purchase_orders?.supplier_order_number || m.purchase_order?.supplier_order_number || (m.purchase_order_id ? String(m.purchase_order_id).slice(0, 8) : null)) || null,
                 purchaseOrderCodes: [] as string[],
-                purchaseOrderId: (m.batch?.purchase_order_id || m.matched_batch?.purchase_order_id || m.purchase_order_id) || null,
+                purchaseOrderId: (m.matched_po_item?.purchase_order_id || m.batch?.purchase_order_id || m.matched_batch?.purchase_order_id || m.purchase_order_id) || null,
                 documentDate: (m.source_type === 'purchase_receipt'
                     ? (m.purchase_order?.order_date || m.created_at)
                     : m.source_type === 'sales_shipment'
@@ -306,37 +315,10 @@ export function useInventoryMovements(productId: string | null, variantId: strin
                         : m.created_at) || null,
             }));
 
-            // 出貨扣減 / 銷貨刪除回補：batch_id/matched_batch_id/purchase_order_id 皆為 NULL，
-            // 改由 purchase_order_items.source_quantities (jsonb {orderId: qty}) 間接解析全部涵蓋的 PO code
-            const candidateIds = movements
-                .filter((m: any) =>
-                    (m.sourceType === 'sales_shipment' || m.sourceType === 'sales_note_deletion') &&
-                    !!m.orderItemId && (!m.purchaseOrderCodes || m.purchaseOrderCodes.length === 0))
-                .map((m: any) => m.orderItemId);
-            const uniqueIds = Array.from(new Set(candidateIds));
-            if (uniqueIds.length > 0) {
-                try {
-                    const { data: poRows } = await (supabase as any).rpc('get_po_codes_for_order_items', {
-                        p_order_item_ids: uniqueIds,
-                    });
-                    const poMap = new Map<string, string[]>();
-                    (poRows || []).forEach((r: any) => {
-                        poMap.set(r.order_item_id, Array.isArray(r.po_codes) ? r.po_codes : []);
-                    });
-                    movements.forEach((m: any) => {
-                        if (m.orderItemId && poMap.has(m.orderItemId)) {
-                            const codes = poMap.get(m.orderItemId) || [];
-                            if (codes.length > 0) {
-                                m.purchaseOrderCodes = codes;
-                                if (!m.purchaseOrderCode) m.purchaseOrderCode = codes[0];
-                            }
-                        }
-                    });
-                } catch (e) {
-                    // 解析失敗不阻擋顯示，維持 '-'
-                    console.warn('get_po_codes_for_order_items failed:', e);
-                }
-            }
+            // PO FIFO Phase 4：Plan A 間接解析 (get_po_codes_for_order_items) 已退役。
+            // 實際扣減 PO 直接由 matched_po_item_id → purchase_order_items → purchase_orders 取得
+            // (見上方 purchaseOrderCode / purchaseOrderId)，歷史無 matched_po_item_id 的 movement 顯示 '-'
+            // (Phase 5 backfill 後補齊)。
             return movements;
         }
     });

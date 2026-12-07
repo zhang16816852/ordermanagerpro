@@ -29,6 +29,8 @@ import { DocType } from './EntryFormTypes';
 
 export function EntryDocListFields({ ctl }: { ctl: EntryFormController }) {
   const [docSearch, setDocSearch] = useState('');
+  const [manualName, setManualName] = useState('');
+  const [manualAmount, setManualAmount] = useState('');
   const {
     accounts,
     accountId,
@@ -41,6 +43,7 @@ export function EntryDocListFields({ ctl }: { ctl: EntryFormController }) {
     setDocTab,
     currentDocList,
     addDocItem,
+    addManualDocItem,
     removeDocItem,
     updateDocAmount,
     totalAmount,
@@ -116,16 +119,53 @@ export function EntryDocListFields({ ctl }: { ctl: EntryFormController }) {
           ))}
         </div>
 
-        <div className="relative">
-          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-          <Input
-            value={docSearch}
-            onChange={e => setDocSearch(e.target.value)}
-            placeholder="查找單據（單號 / 名稱 / 店家 / 客戶 / 機型）"
-            className="h-9 pl-8"
-          />
-        </div>
+        {docTab !== 'manual' && (
+          <div className="relative">
+            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Input
+              value={docSearch}
+              onChange={e => setDocSearch(e.target.value)}
+              placeholder="查找單據（單號 / 名稱 / 店家 / 客戶 / 機型）"
+              className="h-9 pl-8"
+            />
+          </div>
+        )}
 
+        {docTab === 'manual' && (
+          <div className="border rounded-md p-3 bg-background space-y-2">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <Input
+                value={manualName}
+                onChange={e => setManualName(e.target.value)}
+                placeholder="項目名稱（如：雜費、調整金額）"
+                className="sm:col-span-2"
+              />
+              <Input
+                type="number"
+                value={manualAmount}
+                onChange={e => setManualAmount(e.target.value)}
+                placeholder="金額"
+              />
+            </div>
+            <Button
+              size="sm"
+              onClick={() => {
+                const amt = parseFloat(manualAmount);
+                if (isNaN(amt) || amt === 0) return;
+                addManualDocItem(manualName, amt);
+                setManualName('');
+                setManualAmount('');
+              }}
+            >
+              <Plus className="h-3 w-3 mr-1" /> 加入手動項目
+            </Button>
+            <p className="text-xs text-muted-foreground">
+              手動項目不會綁定任何單據，金額將直接增減本筆收支；收入為正、支出為負。
+            </p>
+          </div>
+        )}
+
+        {docTab !== 'manual' && (
         <div className="border rounded-md max-h-[180px] overflow-y-auto bg-background">
           <Table>
             <TableHeader>
@@ -173,6 +213,7 @@ export function EntryDocListFields({ ctl }: { ctl: EntryFormController }) {
             </TableBody>
           </Table>
         </div>
+        )}
       </div>
 
       {docItems.length > 0 && (
@@ -190,7 +231,7 @@ export function EntryDocListFields({ ctl }: { ctl: EntryFormController }) {
               </TableHeader>
               <TableBody>
                 {docItems.map((d, i) => (
-                  <TableRow key={`${d.docType}-${d.docId}`}>
+                  <TableRow key={`${d.docType}-${d.docId ?? 'manual'}-${i}`}>
                     <TableCell><Badge variant="outline" className="text-xs">{DOC_TYPE_LABELS[d.docType]}</Badge></TableCell>
                     <TableCell className="text-sm">{d.code} {d.name}</TableCell>
                     <TableCell className="text-right">

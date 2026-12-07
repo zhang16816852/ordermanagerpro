@@ -328,6 +328,7 @@ export default function ShippingPackagesTab({ embedded = false }: { embedded?: b
                     <TableHead>單據</TableHead>
                     <TableHead>配送方式</TableHead>
                     <TableHead>結算</TableHead>
+                    <TableHead className="text-right">收費運費</TableHead>
                     <TableHead className="text-right">成本</TableHead>
                     <TableHead>出貨時間</TableHead>
                     <TableHead>追蹤號碼</TableHead>
@@ -345,6 +346,9 @@ export default function ShippingPackagesTab({ embedded = false }: { embedded?: b
                       <TableCell className="text-sm">{s.methodTitle}</TableCell>
                       <TableCell className="text-sm">
                         {s.feePayment === 'monthly' ? '月結' : '單次'}
+                      </TableCell>
+                      <TableCell className="text-right text-sm">
+                        {formatCurrency(s.fee)}
                       </TableCell>
                       <TableCell className="text-right text-sm font-medium">
                         {formatCurrency(s.cost)}

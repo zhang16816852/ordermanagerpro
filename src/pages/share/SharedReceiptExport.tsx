@@ -63,14 +63,15 @@ function buildPageSizes(total: number, max: number, last: number): number[] {
     sizes.push(max);
     rem -= max;
   }
-  // rem 現在在 (0, max]
+  // rem 現在在 (last, max]
   if (rem <= last) {
     // 正常末頁：品項 + 統計/備註同頁
     sizes.push(rem);
   } else {
-    // 卡備註區：末頁品項已滿，統計/備註額外拆一頁
-    sizes.push(rem);
-    sizes.push(0);
+    // 剩餘筆數不足以符合最後頁容量，
+    // 拆成一般頁 + 最後頁，不建立 0 筆頁面
+    sizes.push(rem - last);
+    sizes.push(last);
   }
   return sizes;
 }
@@ -309,6 +310,10 @@ export function SharedReceiptExport(props: SharedReceiptProps): JSX.Element {
   // 分頁：前面頁用 maxCapacity、末頁用 lastCapacity，序號整單連續
   const cap = CHUNK_CAPACITY[widthClass];
   const pageSizes = buildPageSizes(items.length, cap.max, cap.last);
+  // 防呆：偵測 0 筆空頁
+  if (typeof console !== "undefined") {
+    console.table(pageSizes.map((size, index) => ({ page: index + 1, capacity: size, isEmpty: size === 0 })));
+  }
   const pageChunks: ReceiptItem[][] = [];
   let idx = 0;
   pageSizes.forEach((size) => {
@@ -500,8 +505,7 @@ export function SharedReceiptExport(props: SharedReceiptProps): JSX.Element {
           running += chunk.length;
         });
         return pages;
-      })()}
-    </div>
+      })()}</div>
   );
 
   return (

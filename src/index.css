@@ -405,6 +405,7 @@
 /* Print Styles */
 @media print {
   @page {
+    size: A4 portrait;
     margin: 0 !important;
     padding: 0 !important;
   }
@@ -426,8 +427,8 @@
   /* A4 Paper */
   .print-a4 {
     width: 210mm;
-    min-height: 297mm;
-    margin: 0 auto;
+    min-height: 0;
+    margin: 0;
     background: white;
   }
 
@@ -515,6 +516,7 @@
   .doc-receipt-wrap {
     position: static !important;
     left: 0 !important;
+    min-height: 0 !important;
   }
 
   /* webPreview 螢幕樣式不洩漏進列印：去邊框/陰影/限寬，並還原分頁 */
@@ -527,12 +529,16 @@
   }
 
   .doc-receipt-web-preview .doc-page {
-    page-break-after: always !important;
-    break-after: page !important;
+    page-break-after: auto !important;
+    break-after: auto !important;
     border-bottom: none !important;
   }
 
-  /* 最後一頁不強制分頁，避免打印預覽多出空白頁 */
+  .doc-receipt-web-preview .doc-page:not(:last-child) {
+    page-break-after: always !important;
+    break-after: page !important;
+  }
+
   .doc-receipt-web-preview .doc-page:last-child {
     page-break-after: auto !important;
     break-after: auto !important;
@@ -548,10 +554,15 @@
   }
 
   .doc-page {
-    page-break-after: always;
+    page-break-after: auto;
   }
 
-  /* 最後一頁不強制分頁，避免打印預覽多出空白頁 */
+  /* 非最後一頁才強制分頁，避免最後一頁多出空白頁 */
+  .doc-page:not(:last-child) {
+    page-break-after: always;
+    break-after: page;
+  }
+
   .doc-page:last-child {
     page-break-after: auto;
     break-after: auto;
@@ -560,11 +571,15 @@
 
 /* html2pdf 擷取時也需要明確分頁點（@media print 不會生效） */
 .is-printing-mode .doc-page {
+  page-break-after: auto;
+}
+
+/* PDF 擷取：非最後一頁才強制分頁，避免多出空白頁 */
+.is-printing-mode .doc-page:not(:last-child) {
   page-break-after: always;
   break-after: page;
 }
 
-/* PDF 擷取：最後一頁不強制分頁，避免多出空白頁 */
 .is-printing-mode .doc-page:last-child {
   page-break-after: auto;
   break-after: auto;

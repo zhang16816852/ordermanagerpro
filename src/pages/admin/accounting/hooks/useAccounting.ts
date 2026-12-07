@@ -94,6 +94,7 @@ export function useAccounting(selectedMonth?: string) {
           reference_type: ref.reference_type,
           reference_id: ref.reference_id,
           item_name: ref.item_name,
+          note: ref.note ?? null,
           amount_applied: ref.amount_applied,
         }));
         const { error: refError } = await (supabase as any)
@@ -207,6 +208,7 @@ export function useAccounting(selectedMonth?: string) {
           reference_type: ref.reference_type,
           reference_id: ref.reference_id,
           item_name: ref.item_name,
+          note: ref.note ?? null,
           amount_applied: ref.amount_applied,
         }));
         const { error: insError } = await (supabase as any)

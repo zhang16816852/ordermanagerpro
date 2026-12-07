@@ -12,6 +12,7 @@ const REFERENCE_TYPE_LABELS: Record<string, string> = {
   purchase_order: '採購單',
   repair_order: '維修單',
   shipment: '運費包裹',
+  manual: '手動項目',
 };
 
 interface ReferenceListDialogProps {
@@ -42,12 +43,12 @@ export function ReferenceListDialog({ refs, open, onOpenChange, onOpenRef }: Ref
             <TableBody>
               {refs.map((ref, i) => (
                 <TableRow
-                  key={`${ref.reference_type}-${ref.reference_id}-${i}`}
-                  className="cursor-pointer hover:bg-muted/30 transition-colors"
-                  onClick={() => onOpenRef(ref)}
+                  key={`${ref.reference_type}-${ref.reference_id ?? 'manual'}-${i}`}
+                  className={ref.reference_id ? 'cursor-pointer hover:bg-muted/30 transition-colors' : 'opacity-70'}
+                  onClick={() => { if (ref.reference_id) onOpenRef(ref); }}
                 >
                   <TableCell>
-                    <Badge variant="outline">{REFERENCE_TYPE_LABELS[ref.reference_type] || ref.reference_type}</Badge>
+                    <Badge variant="outline">{REFERENCE_TYPE_LABELS[ref.reference_type as string] || ref.reference_type}</Badge>
                   </TableCell>
                   <TableCell className="text-sm truncate max-w-[220px]">{ref.item_name || '-'}</TableCell>
                   <TableCell className="text-right text-sm">
@@ -58,9 +59,13 @@ export function ReferenceListDialog({ refs, open, onOpenChange, onOpenRef }: Ref
                     ) : '-'}
                   </TableCell>
                   <TableCell className="text-right">
-                    <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="查看單據" title="查看單據">
-                      <Eye className="h-4 w-4" aria-hidden="true" />
-                    </Button>
+                    {ref.reference_id ? (
+                      <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="查看單據" title="查看單據">
+                        <Eye className="h-4 w-4" aria-hidden="true" />
+                      </Button>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">—</span>
+                    )}
                   </TableCell>
                 </TableRow>
               ))}

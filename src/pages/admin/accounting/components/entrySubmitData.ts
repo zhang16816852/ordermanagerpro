@@ -74,6 +74,7 @@ export function buildSubmitData(input: BuildSubmitDataInput): { data: Partial<Ac
         reference_type: 'repair_order',
         reference_id: selectedRepairOrderId,
         item_name: `維修單 ${ro?.code || selectedRepairOrderId.slice(0, 8)}`,
+        note: null,
         amount_applied: numAmount,
         created_at: '',
       });
@@ -87,6 +88,7 @@ export function buildSubmitData(input: BuildSubmitDataInput): { data: Partial<Ac
         reference_type: 'purchase_order',
         reference_id: selectedPurchaseOrderId,
         item_name: `採購單 ${po?.code || selectedPurchaseOrderId.slice(0, 8)}`,
+        note: null,
         amount_applied: -numAmount,
         created_at: '',
       });
@@ -101,6 +103,7 @@ export function buildSubmitData(input: BuildSubmitDataInput): { data: Partial<Ac
           reference_type: 'repair_order',
           reference_id: selectedRepairOrderId,
           item_name: `維修服務費（${serviceVendorName || '第三方廠商'}）`,
+          note: null,
           amount_applied: -numAmount,
           created_at: '',
         });
@@ -153,21 +156,24 @@ export function buildSubmitData(input: BuildSubmitDataInput): { data: Partial<Ac
 
   if (isList && docItems.length > 0) {
     const firstDoc = docItems[0];
+    // counterparty_name 代表店家/廠商，手動項目不應佔用此欄位
+    const counterpartyDoc = docItems.find(d => d.docType !== 'manual');
     const references: AccountingEntryReference[] = docItems.map(d => ({
       id: '',
       entry_id: '',
-      reference_type: d.docType,
+      reference_type: d.docType === 'manual' ? 'manual' : d.docType,
       reference_id: d.docId,
-      item_name: `${DOC_TYPE_LABELS[d.docType]} ${d.code}`,
+      item_name: d.docType === 'manual' ? (d.name || d.code || '手動項目') : `${DOC_TYPE_LABELS[d.docType]} ${d.code}`,
+      note: null,
       amount_applied: d.amountApplied,
       created_at: '',
     }));
     return {
       data: {
         ...baseData,
-        reference_type: firstDoc.docType,
+        reference_type: firstDoc.docType === 'manual' ? 'manual' : firstDoc.docType,
         reference_id: firstDoc.docId,
-        counterparty_name: firstDoc.name || null,
+        counterparty_name: counterpartyDoc ? (counterpartyDoc.name || null) : null,
       },
       references,
     };

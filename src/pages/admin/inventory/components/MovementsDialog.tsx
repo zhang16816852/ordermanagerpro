@@ -135,11 +135,7 @@ export function MovementsDialog({ open, onOpenChange, productId, variantId, name
                                         <TableCell className="text-xs font-mono">
                                             {m.purchaseOrderId
                                                 ? <PoRemainingBadge purchaseOrderId={m.purchaseOrderId} variantId={m.variantId} />
-                                                : (m.purchaseOrderCodes?.length
-                                                    ? <span title={"涵蓋此訂單的採購單（非實際扣減的採購單）：\n" + m.purchaseOrderCodes.join('、')}>
-                                                        {m.purchaseOrderCodes.join('、')}
-                                                      </span>
-                                                    : (m.purchaseOrderCode || '-'))}
+                                                : (m.purchaseOrderCode || '-')}
                                         </TableCell>
                                     </TableRow>
                                 ))

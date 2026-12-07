@@ -90,7 +90,8 @@
 |---|---|---|
 | `warehouses` | 倉庫 | name、code、type、include_in_actual、include_in_available |
 | `product_inventory` | 庫存餘額 | product_id、variant_id、warehouse_id、quantity，UNIQUE(product_id, variant_id, warehouse_id) |
-| `inventory_movements` | 庫存異動流水 | product_id、variant_id、warehouse_id、quantity_change、balance_after、source_type、purchase_order_id/sales_note_id、reference_code |
+| `inventory_movements` | 庫存異動流水 | product_id、variant_id、warehouse_id、quantity_change、balance_after、source_type、purchase_order_id/sales_note_id、reference_code、matched_po_item_id（Phase 0→Phase 1 實際扣減 PO） |
+| `inventory_movement_po_allocations` | 異動↔PO 品項配對分配（2026-12-02 Phase 0，`20261127000001`） | movement_id(FK CASCADE)、po_item_id(FK)、matched_quantity(>0)、unit_cost、matched_at、matched_by；UNIQUE(movement_id,po_item_id)；RLS authenticated SELECT/admin ALL |
 | `product_batches` | 批次/序號追蹤（2026-09-27，migration `20260924000002`＋`20260927000001_serial_ship_surgical.sql`） | variant_id（NOT NULL）、tracking_mode（serial/batch/none）、serial_number、batch_number、quantity、unit_cost、received_at、expiry_date、status、purchase_order_id、purchase_order_item_id、note；序號追蹤＝每支一列（quantity=1、serial_number 有值），批號追蹤＝整批一列（batch_number 有值） |
 
 ### 會計

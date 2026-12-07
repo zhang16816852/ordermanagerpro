@@ -70,15 +70,16 @@ export interface AccountingEntryReference {
   id: string;
   entry_id: string;
   reference_type: string;
-  reference_id: string;
+  reference_id: string | null;
   item_name: string | null;
+  note: string | null;
   amount_applied: number;
   created_at: string;
 }
 
 export interface ViewableReference {
-  reference_type: string;
-  reference_id: string;
+  reference_type: string | null;
+  reference_id: string | null;
   item_name?: string | null;
   amount_applied?: number | null;
 }
