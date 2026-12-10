@@ -15,6 +15,8 @@ import {
 import { usePublicProducts, usePublicProductsCount, usePublicCategoryTree } from "@/storefront/usePublicCatalog";
 import { PublicCatalogSidebar, type PublicFilters } from "@/components/storefront/PublicCatalogSidebar";
 import { FloatingScrollTop } from "@/components/storefront/FloatingScrollTop";
+import { LoadingSkeleton } from "@/components/shared/LoadingSkeleton";
+import { EmptyState } from "@/components/shared/EmptyState";
 
 import { siteBrand } from "@/config/site";
 
@@ -149,36 +151,39 @@ export default function ShopPage() {
           <h1 className="mt-2 text-3xl font-medium tracking-tight text-sf-text">商品目錄</h1>
         </header>
 
-        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-sf-muted" />
-            <Input
-              value={localSearch}
-              name="q"
-               autoComplete="off"
-               onChange={(e) => setLocalSearch(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  commitSearch(localSearch);
-                }
-              }}
-              onBlur={() => commitSearch(localSearch)}
-              placeholder="搜尋商品名稱、品牌、分類...（按 Enter 搜尋）"
-              className="pl-9"
-            />
+        {/* 手機端：搜尋列 sticky + 篩選按鈕 */}
+        <div className="sticky top-0 z-20 -mx-4 mb-4 bg-sf-paper/95 px-4 py-3 backdrop-blur-sm sm:static sm:mx-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-sf-muted" />
+              <Input
+                value={localSearch}
+                name="q"
+                autoComplete="off"
+                onChange={(e) => setLocalSearch(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    commitSearch(localSearch);
+                  }
+                }}
+                onBlur={() => commitSearch(localSearch)}
+                placeholder="搜尋商品名稱、品牌、分類..."
+                className="pl-9 text-sm"
+              />
+            </div>
+            <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
+              <SheetTrigger asChild>
+                <Button variant="outline" size="sm" className="lg:hidden shrink-0">
+                  <Filter className="mr-1.5 h-4 w-4" /> 篩選{activeCount > 0 ? ` (${activeCount})` : ""}
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="left" className="w-[85vw] max-w-sm p-0">
+                <SheetTitle className="sr-only">篩選條件</SheetTitle>
+                <PublicCatalogSidebar filters={filters} onChange={setFilters} onClear={clearAll} />
+              </SheetContent>
+            </Sheet>
           </div>
-          <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-            <SheetTrigger asChild>
-              <Button variant="outline" className="lg:hidden">
-                <Filter className="mr-2 h-4 w-4" /> 篩選{activeCount > 0 ? ` (${activeCount})` : ""}
-              </Button>
-            </SheetTrigger>
-            <SheetContent side="left" className="w-80 p-0">
-              <SheetTitle className="sr-only">篩選條件</SheetTitle>
-              <PublicCatalogSidebar filters={filters} onChange={setFilters} onClear={clearAll} />
-            </SheetContent>
-          </Sheet>
         </div>
 
         {/* Shop 頂部分類導覽（nav 風格） */}
@@ -191,11 +196,11 @@ export default function ShopPage() {
 
           <section className="min-h-[60vh]">
             {isLoading ? (
-              <div className="py-20 text-center text-sf-muted">載入中...</div>
+              <LoadingSkeleton count={8} height={160} cols={{ mobile: 2, sm: 3, lg: 4 }} />
             ) : filtered.length === 0 ? (
-              <div className="py-20 text-center text-sf-muted">沒有找到符合的商品</div>
+              <EmptyState title="沒有找到符合的商品" description="請調整篩選條件或搜尋關鍵字" />
             ) : (
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+              <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-3 lg:grid-cols-4">
                 {filtered.map((p) => (
                   <Link
                     key={p.item_id}
@@ -209,14 +214,14 @@ export default function ShopPage() {
                           alt={p.product_name}
                           className="h-full w-full object-cover transition-transform group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
                           loading="lazy"
-                           width={100}
-                           height={100}
+                          width={100}
+                          height={100}
                         />
                       ) : (
                         <span className="text-xs text-sf-muted/40">No Image</span>
                       )}
                     </div>
-                    <div className="flex flex-1 flex-col p-3">
+                    <div className="flex flex-1 flex-col p-2 sm:p-3">
                       {p.brand_name && (
                         <span className="sf-eyebrow text-[0.6875rem]">{p.brand_name}</span>
                       )}
@@ -258,17 +263,25 @@ export default function ShopPage() {
                         className={page === 0 ? "pointer-events-none opacity-50" : ""}
                       />
                     </PaginationItem>
-                    {Array.from({ length: totalPages }, (_, i) => i).map((i) => (
-                      <PaginationItem key={i}>
-                        <PaginationLink
-                          href="#"
-                          isActive={i === page}
-                          onClick={(e) => { e.preventDefault(); setPage(i); window.scrollTo({ top: 0, behavior: "smooth" }); }}
-                        >
-                          {i + 1}
-                        </PaginationLink>
-                      </PaginationItem>
-                    ))}
+                    {(() => {
+                      // 手機端只顯示當前頁前後 1 頁，避免頁碼過多
+                      const delta = 2;
+                      const start = Math.max(0, page - delta);
+                      const end = Math.min(totalPages - 1, page + delta);
+                      const pages: number[] = [];
+                      for (let i = start; i <= end; i++) pages.push(i);
+                      return pages.map((i) => (
+                        <PaginationItem key={i} className={i === page || Math.abs(i - page) <= 1 ? '' : 'hidden sm:inline-flex'}>
+                          <PaginationLink
+                            href="#"
+                            isActive={i === page}
+                            onClick={(e) => { e.preventDefault(); setPage(i); window.scrollTo({ top: 0, behavior: "smooth" }); }}
+                          >
+                            {i + 1}
+                          </PaginationLink>
+                        </PaginationItem>
+                      ));
+                    })()}
                     <PaginationItem>
                       <PaginationNext
                         href="#"

@@ -53,25 +53,10 @@ export function getVisibleSpecsTree(
             const val = settings[pathKey] !== undefined ? settings[pathKey] : '';
             const isHeading = spec.type === 'heading';
 
-            // [修正] 優先使用 specTriggers，fallback 到 spec.logicConfig/logic_config 的 triggers（相容 store 快取尚未同步的情況）
+            // 唯一權威來源：specification_triggers 表（store.specTriggers）。
+            // logic_config.triggers 為已廢棄的 legacy fallback，不再使用。
             const storeTriggersForSpec = specTriggers.filter(t => t.source_spec_id === specId);
-            const legacyTriggersForSpec = (spec.logicConfig?.triggers || spec.logic_config?.triggers || []).flatMap((t: any) =>
-                (t.targets || []).map((tar: any) => ({
-                    source_spec_id: specId,
-                    target_spec_id: tar.id,
-                    relation_type: t.type === 'quantity' ? 'quantity' : 'visibility',
-                    condition_dsl: t.type === 'quantity' ? {} : {
-                        operator: t.operator || 'eq',
-                        on_value: t.on_value,
-                        is_quantity_detail: !!tar.is_quantity_detail
-                    }
-                }))
-            );
-            const seenTargets = new Set(storeTriggersForSpec.map((t: any) => t.target_spec_id));
-            const activeTriggers = [
-                ...storeTriggersForSpec,
-                ...legacyTriggersForSpec.filter((t: any) => !seenTargets.has(t.target_spec_id))
-            ];
+            const activeTriggers = storeTriggersForSpec;
 
             activeTriggers.forEach(t => {
                 const isMatch = isHeading ? true : checkSpecTriggerMatch(
@@ -100,22 +85,7 @@ export function getVisibleSpecsTree(
             // 若當前規格本身是 quantity target（處於被複製層），則把上層 branch 帶入，
             // 避免「數量內再嵌數量」時跨所有一層實例產生相同 pathKey 而彼此碰撞
             const isNestedQuantity = quantityTargetIds.has(specId);
-            const storeQtyTriggers = specTriggers.filter(t => t.relation_type === 'quantity' && t.source_spec_id === specId);
-            const legacyQtyTriggers = (spec.logicConfig?.triggers || spec.logic_config?.triggers || [])
-                .filter((t: any) => t.type === 'quantity')
-                .flatMap((t: any) =>
-                    (t.targets || []).map((tar: any) => ({
-                        source_spec_id: specId,
-                        target_spec_id: tar.id,
-                        relation_type: 'quantity',
-                        condition_dsl: {}
-                    }))
-                );
-            const seenQtyTargets = new Set(storeQtyTriggers.map((t: any) => t.target_spec_id));
-            const quantityTriggers = [
-                ...storeQtyTriggers,
-                ...legacyQtyTriggers.filter((t: any) => !seenQtyTargets.has(t.target_spec_id))
-            ];
+            const quantityTriggers = specTriggers.filter(t => t.relation_type === 'quantity' && t.source_spec_id === specId);
             quantityTriggers.forEach(qt => {
                 const qTarget = specMap.get(qt.target_spec_id);
                 if (!qTarget) return;

@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { Check, Link as LinkIcon, ChevronRight, ChevronDown, Search, X } from 'lucide-react';
 import { Input } from '@/components/ui/input';
+import { useSpecStore } from '@/store/useSpecStore';
 
 interface CategorySpecLibraryTabProps {
     specDefinitions: any[];
@@ -16,18 +17,15 @@ interface TreeNode {
     children: TreeNode[];
 }
 
-function buildSpecTree(specDefinitions: any[]): TreeNode[] {
+function buildSpecTree(specDefinitions: any[], specTriggers: any[] = []): TreeNode[] {
     const childToParent = new Map<string, string>();
-    specDefinitions.forEach(spec => {
-        const triggers = spec.logic_config?.triggers || spec.logicConfig?.triggers;
-        triggers?.forEach((t: any) => {
-            const targets = t.targets || (t as any).target_ids?.map((tid: string) => ({ id: tid })) || [];
-            targets.forEach((tar: any) => {
-                if (!childToParent.has(tar.id)) {
-                    childToParent.set(tar.id, spec.id);
-                }
-            });
-        });
+    // 唯一權威來源：specification_triggers 表
+    specTriggers.forEach((t: any) => {
+        if (t?.source_spec_id && t?.target_spec_id) {
+            if (!childToParent.has(t.target_spec_id)) {
+                childToParent.set(t.target_spec_id, t.source_spec_id);
+            }
+        }
     });
 
     const roots = specDefinitions
@@ -133,10 +131,11 @@ const SpecTreeNode = ({ node, level, engine, searchLower, expandedIds, onToggleE
 };
 
 export const CategorySpecLibraryTab = ({ specDefinitions, engine }: CategorySpecLibraryTabProps) => {
+    const { specTriggers } = useSpecStore();
     const [searchQuery, setSearchQuery] = useState('');
     const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
 
-    const tree = useMemo(() => buildSpecTree(specDefinitions), [specDefinitions]);
+    const tree = useMemo(() => buildSpecTree(specDefinitions, specTriggers), [specDefinitions, specTriggers]);
 
     const toggleExpand = (id: string) => {
         setExpandedIds(prev => {

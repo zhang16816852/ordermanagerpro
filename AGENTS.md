@@ -1,5 +1,35 @@
 # Order Manager Pro — 專案記憶
 
+## 近期變更（UI/UX 优化建议记录，2026-12-09）
+
+- **手機端切版**：考慮使用底部導航列（bottom navigation / footer menu）作為手機端主要導航，取代目前的漢堡選單 + 側邊欄模式。適用於 admin/store 兩端。可參考 shadcn 的 `BottomNavigation` 或自製元件。
+- **深色模式**：ThemeProvider 已整合，`.dark` CSS variables 已定義，需補全 `dark:` 變體。
+- **a11y**：已加入 skip link，需補 aria-label、焦點管理、色彩對比。
+- **統一元件**：EmptyState、LoadingSkeleton 已建，需全面推廣。新增 ThemeToggle（`src/components/shared/ThemeToggle.tsx`）、useBreakpoint（`src/hooks/useBreakpoint.ts`）、queryKeys（`src/lib/queryKeys.ts`）已建立。另大型元件拆分產生 15 個 untracked `*Types.ts` 檔案（copyProductDialogTypes、productFormDialogTypes、variantOptionsEditorTypes、variantEditDialogTypes、customerStatementDialogTypes、salesNoteDetailTypes、referenceViewerTypes、crossBorderTypes、shippingPackagesTabTypes、myCommissionTypes、aggregateToPODialogTypes、batchBindSourceOrdersDialogTypes、repCommissionTypes、storeDetailPageTypes、sharedReceiptTypes），尚未 commit。
+
+## 近期變更（訂單狀態收斂守門統一，2026-12-09）
+
+- **目的**：修正「部分出貨卻被標為已出貨」的錯誤變更。根因＝4 支 RPC 的守門條件不一致，且 `sync_order_shipped_status` 用品項 `status` 欄而非 `shipped_quantity` 判斷，品項被標 `shipped` 但 shipped_quantity 不足時整單仍收斂為 shipped。
+- **Migration `20261209000001_unify_order_status_guard.sql`（已套用遠端）**：
+  - `ship_from_pool` / `revert_order_return_line` / `update_order_with_items`：bool_and 守門補上 `'out_of_stock'`（原僅 cancelled/discontinued/return），與 `direct_ship_orders`/`correct_sales_note` 一致。
+  - `sync_order_shipped_status`：守門改為 shipped_quantity-based（`shipped_quantity >= quantity OR status IN (cancelled,discontinued,out_of_stock) OR line_type IN (return,defective)`），取代原 status-based 判斷；仍要求至少一品項 shipped_quantity>0。
+- **Canonical guard**（所有路徑一致）：`bool_and(shipped_quantity >= quantity OR status IN (cancelled,discontinued,out_of_stock) OR line_type IN (return,defective))` + `EXISTS(shipped_quantity > 0)`。
+- ⚠️ A 方案僅統一 guards；未加 trigger 安全網（B 方案延後）。
+
+## 近期變更（PO FIFO Phase 3 Wired：receive 後自動配對，2026-12-10）
+
+- **目的**：新 PO 收貨時自動配對 pending_match movements，無需手動呼叫 `_backfill_match_po_items`。
+- **Migration**：`supabase/migrations/20261127000006_po_fifo_phase3_wired_receive_purchase_items.sql`（已套用遠端）。
+- **實作**：AFTER UPDATE OF received_quantity trigger `trg_po_fifo_backfill_on_receive` on `purchase_order_items`，當 received_quantity 增加時自動呼叫 `_backfill_match_po_items(NEW.id, NULL)`，例外被 catch 不阻擋收貨。
+- **驗證**：trigger 已啟用 (`tgenabled='O'`)。
+
+## 近期變更（PO FIFO Directed Matching 驗證，2026-12-10）
+
+- **目的**：驗證 Phase 3 `_backfill_match_po_items` 的 directed matching path（覆蓋此 PO 的訂單的 pending movements 優先匹配）。
+- **測試**：建立隔離測試資料（TEST-DIRECTED 訂單、1 PO item 覆蓋該訂單、1 pending movement），呼叫 `_backfill_match_po_items`。
+- **結果**：`{ok:true, matched_count:1, matched_qty:3, remaining_qty:2, directed:true}` — movement `pending_match`→`matched`、`matched_po_item_id` 設定、`unit_cost` 更新為 PO item cost (15.00)、allocation 寫入、PO item `consumed_quantity` 0→3。Directed path 正確運作。
+- **清理**：測試資料已全數移除。
+
 ## 近期變更（PO FIFO Phase 5 歷史回補，2026-12-07）
 
 - **目的**：回補歷史 pending_match movements 到 PO items，修復 over-consumed PO items。
@@ -545,7 +575,7 @@ otify_admins；其餘非修正的 sales_notes UPDATE 由 	rgfn_sales_note_notify
 - ⚠️ **Vite dev 驗證兩個踩雷點（務必記取）**：
   - **不可用 `taskkill` 強殺 dev server**：`App.tsx` 靜態 import 整棵路由樹，dep optimizer 寫入 `node_modules/.vite/deps` 期間被強殺會**留下損壞的預打包產物** → 瀏覽器拋 `SyntaxError: Invalid or unexpected token`（來源 `…/node_modules/.vite/deps/@tanstack_react-query.js?v=…`）。症狀看似原始碼壞掉，實為快取；**修復只需刪 `node_modules/.vite` 重建**（刪後 `FAILED_PARSE_COUNT=0`）。要停就整棵 `taskkill /T`，但別在 optimizer 寫入時殺。
   - **dev 冷啟動遠慢於想像**：`/` 完整渲染需 **25–54 秒**（要轉譯全部路由模組）。⚠️ **不可用固定短 sleep（14s 會誤判成「沒渲染」）**，必須**輪詢 `document.getElementById('root').innerHTML.length`** 直到穩定（連續 3 次不變）再量測。⚠️ **更關鍵：不可在「innerHTML > 0」就下結論** —— 部分渲染時量到的錨點位置會偏差（實測 `featuredDocTop` 由 1359 變 1761，造成 `aboutRectTop` 誤讀為 466），錨點/版面斷言必須等**渲染穩定後**再量。
-- **未解項（需使用者拍板）**：① 匿名仍可直接讀 `product_variants`／`store_products`／`products`／`stores`，有成本與個資暴露風險，需**獨立 migration** 處理（本次僅開放兩個 RPC，刻意未動既有 grants）；② `npm audit` 共 32 個漏洞（2 low／8 moderate／21 high／1 critical），**已歸因確認皆非本次新增的 `framer-motion`／`lenis` 帶入**（`package.json` 本次 diff 僅此兩個）—— 直接依賴受影響者為 `jspdf`(critical)、`postcss`、`react-router-dom`、`vite`、`xlsx`(high)；**31 個有 `fixAvailable`**、僅 `xlsx` 無 npm registry fix（維護版在 SheetJS 自己的 CDN）。⚠️ `npm audit --omit=dev` 回報的 24 個仍涵蓋工具鏈（`hono`←`@supabase/mcp-server-supabase`、`ws`←`@supabase/realtime-js`、`dompurify`←`jspdf`/`html2pdf.js`、`@humanfs/node`←`eslint`），**不可盲目 `npm audit fix`**，須逐項評估與測試；③ `supabase/migrations` 存在**多組既有重複版本前綴**（20260730000006、20260903000001／00002、20260904000001／00002、20260905000001、20260907000003／0005、20260911000008），本次未處理。
+- **未解項（需使用者拍板）**：① 匿名仍可直接讀 `product_variants`／`store_products`／`products`／`stores`，有成本與個資暴露風險，需**獨立 migration** 處理（本次僅開放兩個 RPC，刻意未動既有 grants）；② `npm audit` 共 23 個漏洞（15 moderate／5 high／3 critical），**已歸因確認皆非本次新增的 `framer-motion`／`lenis` 帶入**（`package.json` 本次 diff 僅此兩個）—— 直接依賴受影響者為 `jspdf`(critical)、`postcss`、`react-router-dom`、`vite`、`xlsx`(high)；**31 個有 `fixAvailable`**、僅 `xlsx` 無 npm registry fix（維護版在 SheetJS 自己的 CDN）。⚠️ `npm audit --omit=dev` 回報的 24 個仍涵蓋工具鏈（`hono`←`@supabase/mcp-server-supabase`、`ws`←`@supabase/realtime-js`、`dompurify`←`jspdf`/`html2pdf.js`、`@humanfs/node`←`eslint`），**不可盲目 `npm audit fix`**，須逐項評估與測試；③ `supabase/migrations` 存在**多組既有重複版本前綴**（20260730000006、20260903000001／00002、20260904000001／00002、20260905000001、20260907000003／0005、20260911000008），本次未處理。
 - ⚠️ **遠端 ledger 與檔名前綴本來就不一致**：`supabase_migrations.schema_migrations` 的 `version` 是**套用時的 timestamp**、name 是工具名（如 `20261002164432` / `public_products_distinct`），**不是**檔名前綴；且同一支 migration 可能被套用多次（`public_storefront_catalog` 有 3 筆）。故「檔名撞前綴」不會影響已套用的遠端，只會影響日後**新環境的 `supabase db push`** —— 但仍應避免，以免新環境漏套其中一支。
 
 ## 近期變更（配送類型 ↔ 包裹同步 ＋ 出貨後可改配送類型，2026-10-01）
@@ -1190,7 +1220,7 @@ App 啟動 → CacheService.init()（src/services/cacheService.ts）
 
 **向後相容 VIEW 復原（2026-09-09）**：遠端資料庫缺少 `device_model_links`／`device_model_group_links`／`device_model_exclusions`／`product_effective_models_base` 這 4 個由 `20260602213529_consolidate_entity_model_relations.sql` 定義的 VIEW（該 migration 未記入遠端）；`sync_storefront_items` 執行時參考到缺漏的 VIEW 會 42P01，導致新增/編輯變體失敗。已以 migration `20260909000000_recreate_device_model_link_views.sql` 重建（CREATE OR REPLACE VIEW，冪等），`entity_model_relations` 實表與前端邏輯不受影響。若日後又出現 `relation "public.device_model_links" does not exist`，先確認這 4 個 VIEW 是否存在。
 
-**10 張表 RLS 未啟用**（任何人持 anon key 可直接讀寫）：`categories`、`specification_definitions`、`category_spec_links`、`category_hierarchy`、`product_category_links`、`data_change_logs`、`data_snapshots`、`storefront_items`、`table_templates`、`table_template_variants`。修復前需先補對應 policies。
+**10 張表 RLS 未啟用**（任何人持 anon key 可直接讀寫）：`categories`、`specification_definitions`、`category_spec_links`、`category_hierarchy`、`product_category_links`、`data_change_logs`、`data_snapshots`、`storefront_items`、`table_templates`、`table_template_variants`。**已建立 migration `20261209000001_enable_rls_missing_tables.sql`（untracked，尚未套用遠端）**，啟用 RLS 並補 authenticated SELECT + admin ALL policies；套用後此項可移除。
 
 **✅ `npm run typecheck` no-op 已修復（2026-09-21）**：根 `tsconfig.json` 為 solution-style（`"files": []` ＋ `references`），舊 script `tsc --noEmit`（非 `-b`）不遍歷 references → **不檢查任何檔案、永遠 0 errors**。已於 `package.json` 改為 **`tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json`**，並清掉當時揭露的 **9 個既有型別錯誤**（`ShippingAddressValue` interface→type 取得隱式 index signature 修 `Json` 不相容；`DeviceModelOption[]` 取代 `DeviceModel[]`；`specifications` 用 `Omit<Row,'specifications'>` 覆寫避免 `Json` 交集；`Json` RPC 回傳加 `{ ok?: boolean }` cast）。現 `npm run typecheck` 0 errors、`npm run lint` 0 errors / 66 warnings、`npm run build` 通過。
 

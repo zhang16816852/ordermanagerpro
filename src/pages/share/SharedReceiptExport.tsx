@@ -9,19 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Printer } from "lucide-react";
 import { exportDocExcel } from "./exportExcel";
 
-export interface ReceiptItem {
-  name: string;
-  variant?: string | null;
-  quantity: number;
-  unit_price: number | null;
-  note?: string | null;
-}
-
-interface ReceiptTotals {
-  itemCount: number;
-  totalQty: number;
-  totalAmount: number;
-}
+import type { ReceiptItem, ReceiptTotals, SharedReceiptProps } from './sharedReceiptTypes';
+export type { ReceiptItem, ReceiptTotals, SharedReceiptProps };
 
 export function calcReceiptTotals(items: ReceiptItem[]): ReceiptTotals {
   const itemCount = items.length;
@@ -76,35 +65,7 @@ function buildPageSizes(total: number, max: number, last: number): number[] {
   return sizes;
 }
 
-interface SharedReceiptProps {
-  items: ReceiptItem[];
-  title: string;
-  docTitleLabel: string;
-  storeName: string;
-  code?: string;
-  createdAt: string;
-  status: string;
-  notes?: string;
-  qrValue?: string;
-  filenamePrefix: string;
-  canViewPrice: boolean;
-  printButtonLabel?: string;
-  printMode?: boolean;
-  webPreview?: boolean;
-  pagination?: boolean;
-  defaultPaperSize?: "a4" | "middle-cut";
-  webShowPrice?: boolean;
-  webShowQR?: boolean;
-  /** 運費（單據層 shipping_fee 快照），顯示於總金額上方 */
-  shippingFee?: number | null;
-  /** 配送方式名稱（單據層 delivery_method_title） */
-  deliveryMethodTitle?: string | null;
-  /** 配送類型（單據層 delivery_type：delivery | logistics | pickup） */
-  deliveryType?: string | null;
-  /** 物流追蹤單號（shipments[].tracking_number），僅 logistics 類型顯示 */
-  trackingNumbers?: string[];
-}
-
+// SharedReceiptProps moved to sharedReceiptTypes.ts
 function HeaderRow({ showPrice }: { showPrice: boolean }) {
   if (showPrice) {
     return (

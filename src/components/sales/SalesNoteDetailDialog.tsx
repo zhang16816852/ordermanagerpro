@@ -31,6 +31,8 @@ import { ParcelManager } from "@/components/shipping/ParcelManager";
 import { ProfitCell, type ProfitMode } from "@/components/shared/ProfitCell";
 import { useProductCostMap } from "@/hooks/useProductCost";
 import type { ProfitSummary } from "@/utils/grossProfit";
+import type { SalesNoteItem, SalesNoteDetail } from './salesNoteDetailTypes';
+export type { SalesNoteItem, SalesNoteDetail };
 
 function SortableSalesNoteRow({ item, children }: { item: SalesNoteItem; children: React.ReactNode }) {
     const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: item.id });
@@ -43,65 +45,6 @@ function SortableSalesNoteRow({ item, children }: { item: SalesNoteItem; childre
             {children}
         </TableRow>
     );
-}
-
-export interface SalesNoteItem {
-    id: string;
-    orderItemId?: string;
-    orderCode?: string;
-    productId?: string | null;
-    variantId?: string | null;
-    quantity: number;
-    productName: string;
-    productSku: string;
-    variantName?: string | null;
-    unitPrice?: number;
-    /** 真實進貨成本（快照優先，其次廠商對照／採購單） */
-    unitCost?: number | null;
-    /** 該品項成本是否已知（false 時毛利不可計算） */
-    costKnown?: boolean;
-    /** Serial/Batch 成本配對狀態（product_batches 追蹤，非 FIFO 採購配對） */
-    costMatchStatus?: string | null;
-    sortOrder?: number;
-    returnedQuantity?: number;
-    lineType?: "sale" | "exchange" | "return" | "defective" | null;
-    lineNote?: string | null;
-    isRepair?: boolean | null;
-}
-
-export interface SalesNoteDetail {
-    id: string;
-    code?: string;
-    store_id: string;
-    storeName?: string;
-    storeCode?: string;
-    status: string;
-    payment_status?: string;
-    created_at: string;
-    shipped_at?: string | null;
-    received_at?: string | null;
-    notes?: string | null;
-    access_token?: string | null;
-    items: SalesNoteItem[];
-    delivery_type?: string | null;
-    shipping_fee?: number | null;
-    shipping_cost?: number | null;
-    delivery_method_id?: string | null;
-    delivery_method_title?: string | null;
-    delivery_method_code?: string | null;
-    /** 利潤／毛利區塊資料（由呼叫端注入，null 時不顯示） */
-    profit?: ProfitSummary | null;
-    profitMode?: ProfitMode;
-    commission?: number | null;
-    repName?: string | null;
-    shipping_address?: {
-        recipient?: string | null;
-        phone?: string | null;
-        postal_code?: string | null;
-        city?: string | null;
-        district?: string | null;
-        address?: string | null;
-    } | null;
 }
 
 interface SalesNoteDetailDialogProps {

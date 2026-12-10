@@ -120,10 +120,10 @@ const mergeTriggersToDefs = (definitions: any[], triggers: any[]) => {
   return definitions.map(def => {
     const specTriggers = triggers.filter(t => t.source_spec_id === def.id);
     if (specTriggers.length === 0) {
-      const legacyTriggers = def.logic_config?.triggers || [];
+      // logic_config.triggers 為已廢棄的 legacy fallback，不再使用。
       return {
         ...def,
-        logic_config: { ...(def.logic_config as any || {}), triggers: legacyTriggers }
+        logic_config: { ...(def.logic_config as any || {}), triggers: [] }
       };
     }
 

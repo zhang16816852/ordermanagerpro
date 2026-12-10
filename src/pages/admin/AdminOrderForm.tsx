@@ -185,21 +185,21 @@ export default function AdminOrderForm() {
         <div className="flex items-center gap-2">
           {!c.isRep && (
             <Tabs value={c.orderType} onValueChange={c.handleOrderTypeChange}>
-              <TabsList>
-                <TabsTrigger value="sales" className="gap-1.5">
-                  <ShoppingBag className="h-4 w-4" />銷售訂單
+              <TabsList className="h-auto flex-wrap gap-1 p-1 sm:flex-nowrap">
+                <TabsTrigger value="sales" className="gap-1.5 text-xs sm:text-sm">
+                  <ShoppingBag className="h-3.5 w-3.5 sm:h-4 sm:w-4" />銷售訂單
                 </TabsTrigger>
-                <TabsTrigger value="purchase" className="gap-1.5">
-                  <Truck className="h-4 w-4" />採購單
+                <TabsTrigger value="purchase" className="gap-1.5 text-xs sm:text-sm">
+                  <Truck className="h-3.5 w-3.5 sm:h-4 sm:w-4" />採購單
                 </TabsTrigger>
-                <TabsTrigger value="purchase_return" className="gap-1.5">
-                  <Undo2 className="h-4 w-4" />採購退貨
+                <TabsTrigger value="purchase_return" className="gap-1.5 text-xs sm:text-sm">
+                  <Undo2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />採購退貨
                 </TabsTrigger>
-                <TabsTrigger value="consignment_receive" className="gap-1.5">
-                  <PackageCheck className="h-4 w-4" />寄賣收貨
+                <TabsTrigger value="consignment_receive" className="gap-1.5 text-xs sm:text-sm">
+                  <PackageCheck className="h-3.5 w-3.5 sm:h-4 sm:w-4" />寄賣收貨
                 </TabsTrigger>
-                <TabsTrigger value="consignment_send" className="gap-1.5">
-                  <Send className="h-4 w-4" />寄賣出貨
+                <TabsTrigger value="consignment_send" className="gap-1.5 text-xs sm:text-sm">
+                  <Send className="h-3.5 w-3.5 sm:h-4 sm:w-4" />寄賣出貨
                 </TabsTrigger>
               </TabsList>
             </Tabs>

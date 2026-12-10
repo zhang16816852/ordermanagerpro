@@ -78,7 +78,7 @@ async function createWorkbook(
 
         const childrenMap = new Map<string, string[]>();
         specDefs.forEach(spec => {
-            const triggers = spec.logic_config?.triggers || spec.logicConfig?.triggers || [];
+            const triggers: any[] = []; // logic_config.triggers 已廢棄
             const targets = new Set<string>();
             triggers.forEach((t: any) => {
                 const tars = t.targets || (t as any).target_ids?.map((tid: string) => ({ id: tid })) || [];

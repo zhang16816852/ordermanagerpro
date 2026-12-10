@@ -108,13 +108,21 @@ function AppLayoutContent({ children }: AppLayoutProps) {
         pageHeader={pageHeader}
       />
 
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-primary-foreground focus:shadow-lg"
+      >
+        跳至主要內容
+      </a>
       <main
+        id="main-content"
+        tabIndex={-1}
         className={cn(
           'md:pt-14 min-w-0 transition-[padding] duration-200',
           isExpanded ? 'md:pl-64' : 'md:pl-16'
         )}
       >
-        <div className={cn('container py-6', forceMobile && 'max-w-[430px] mx-auto')}>
+        <div className={cn('w-full px-4 py-6', forceMobile && 'max-w-[430px] mx-auto')}>
           {children}
         </div>
       </main>

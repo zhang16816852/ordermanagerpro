@@ -20,45 +20,8 @@ import { ArrowLeft, Search, ChevronRight, ChevronDown, Wallet, Percent, FileText
 import { formatCurrency } from '@/lib/formatters';
 import { Skeleton } from '@/components/ui/skeleton';
 
-type SalesNoteItem = {
-  quantity: number;
-  order_item: {
-    product_id: string;
-    variant_id: string | null;
-    unit_price: number;
-    product: { name: string; code: string | null } | null;
-    product_variant: { name: string | null } | null;
-  } | null;
-};
-
-type SalesNoteRecord = {
-  id: string;
-  code: string | null;
-  store_id: string;
-  status: string;
-  payment_status: string;
-  shipped_at: string | null;
-  created_at: string;
-  store: { name: string; code: string | null } | null;
-  sales_note_items: SalesNoteItem[];
-};
-
-type PaymentEntry = {
-  id: string;
-  reference_id: string;
-  transaction_date: string;
-  paid_amount: number;
-  account: { name: string } | null;
-};
-
-type PayoutRecord = {
-  id: string;
-  rep_id: string;
-  sales_note_id: string;
-  paid_date: string;
-  amount: number;
-  note: string | null;
-};
+import type { SalesNoteItem, SalesNoteRecord, PaymentEntry, PayoutRecord } from './myCommissionTypes';
+export type { SalesNoteItem, SalesNoteRecord, PaymentEntry, PayoutRecord };
 
 export default function MyCommissionPage() {
   const { user } = useAuth();

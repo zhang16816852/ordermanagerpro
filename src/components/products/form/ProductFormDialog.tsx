@@ -46,21 +46,15 @@ const productSchema = z.object({
   }
 });
 
-type Product = Tables<'products'>;
+import type { Product, ProductFormBodyProps, ProductFormDialogProps } from './productFormDialogTypes';
+export type { Product, ProductFormBodyProps, ProductFormDialogProps };
 
 import { serializeSpecs, deserializeSpecs } from '@/utils/specLogic';
 import { useSpecStore } from '@/store/useSpecStore';
 import { useCategorySpecs } from '@/hooks/useCategorySpecs';
 import { getVisibleSpecsTree } from '@/utils/specLogic';
 
-interface ProductFormBodyProps {
-  active: boolean;
-  initialData: Product & { category_ids?: string[] } | null;
-  onSubmit: (data: any) => void;
-  isLoading?: boolean;
-  onClose: () => void;
-  registerForm?: (form: UseFormReturn<any>) => void;
-}
+
 
 export function ProductFormBody({ active, initialData, onSubmit, isLoading, onClose, registerForm }: ProductFormBodyProps) {
   const [activeTab, setActiveTab] = useState('basic');
@@ -488,14 +482,6 @@ export function ProductFormBody({ active, initialData, onSubmit, isLoading, onCl
       </AlertDialog>
     </>
   );
-}
-
-interface ProductFormDialogProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  onSubmit: (data: any) => void;
-  initialData: Product & { category_ids?: string[] } | null;
-  isLoading?: boolean;
 }
 
 export function ProductFormDialog({ open, onOpenChange, onSubmit, initialData, isLoading }: ProductFormDialogProps) {

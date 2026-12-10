@@ -35,14 +35,8 @@ import {
   estimateComboCount,
 } from '@/utils/variantGeneration';
 
-type Product = Tables<'products'>;
-
-interface CopyProductDialogProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  product: Product | null;
-  onCopied: (newProductId: string) => void;
-}
+import type { Product, CopyProductDialogProps } from './copyProductDialogTypes';
+export type { Product, CopyProductDialogProps };
 
 export function CopyProductDialog({ open, onOpenChange, product, onCopied }: CopyProductDialogProps) {
   const [activeTab, setActiveTab] = useState('basic');

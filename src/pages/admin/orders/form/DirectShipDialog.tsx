@@ -79,6 +79,7 @@ export function DirectShipDialog({
         variantId: item.variantId,
         name: item.productName || item.sku || item.id.slice(0, 8),
         quantity: item.quantity,
+        unitPrice: item.unitPrice,
         lineType: item.lineType,
       })),
     },

@@ -36,6 +36,7 @@ export interface SpecDefinition {
         };
     };
     sort_order?: number;
+    version?: number;
     logic_config?: {
         triggers?: {
             on_value: string;

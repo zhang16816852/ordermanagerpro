@@ -162,6 +162,7 @@ export function useOrderListMutations(params: UseOrderListMutationsParams): UseO
   const convertToConsignmentMutation = useMutation({
     mutationFn: async (orderIds: string[]) => {
       if (!user) throw new Error('未登入');
+      const okIds: string[] = [];
       const failed: string[] = [];
       for (const orderId of orderIds) {
         const { data, error } = await supabase.rpc('convert_order_to_consignment_draft', {
@@ -174,14 +175,17 @@ export function useOrderListMutations(params: UseOrderListMutationsParams): UseO
         }
         const result = data as { ok?: boolean } | null;
         if (result?.ok === false) failed.push(orderId);
+        else okIds.push(orderId);
+      }
+      return { okIds, failed };
+    },
+    onSuccess: ({ okIds, failed }) => {
+      if (okIds.length > 0) {
+        toast.success(`已將 ${okIds.length} 個訂單轉為寄賣草稿（未出貨），可至寄賣管理調整後再出貨`);
       }
       if (failed.length > 0) {
-        throw new Error(`有 ${failed.length} 個訂單無法轉寄賣，可能是非 pending 或已無未出貨品項`);
+        toast.error(`${failed.length} 個訂單無法轉寄賣（可能是非 pending 或已無未出貨品項）`);
       }
-      return orderIds;
-    },
-    onSuccess: (orderIds) => {
-      toast.success(`已將 ${orderIds.length} 個訂單轉為寄賣草稿（未出貨），可至寄賣管理調整後再出貨`);
       params.onConvertToConsignmentDone();
       queryClient.invalidateQueries({ queryKey: ['admin-orders'] });
       queryClient.invalidateQueries({ queryKey: ['consignment-orders'] });

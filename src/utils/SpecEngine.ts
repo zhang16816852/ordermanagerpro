@@ -56,7 +56,7 @@ export class SpecEngine {
         });
 
         specs.forEach(spec => {
-            const triggers = spec.logic_config?.triggers || spec.logicConfig?.triggers || [];
+            const triggers: any[] = []; // logic_config.triggers 已廢棄，SpecEngine 未被使用；保留空陣列避免編譯錯誤
             triggers.forEach((t: any) => {
                 const targets = t.targets || (t as any).target_ids?.map((tid: string) => ({ id: tid })) || [];
                 targets.forEach((tar: any) => {

@@ -51,16 +51,9 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { fetchAllRows } from '@/lib/utils';
 
-type Product = Tables<'products'>;
-type ProductVariant = Tables<'product_variants'>;
 
-interface VariantEditDialogProps {
-    open: boolean;
-    onOpenChange: (open: boolean) => void;
-    product: Product | null;
-    variant: ProductVariant | null;
-    onSuccess?: () => void;
-}
+import type { Product, ProductVariant, VariantEditDialogProps } from './variantEditDialogTypes';
+export type { Product, ProductVariant, VariantEditDialogProps };
 
 export function VariantEditDialog({
     open,

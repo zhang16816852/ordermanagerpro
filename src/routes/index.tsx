@@ -3,15 +3,15 @@ import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { DocumentTitleSync } from "@/components/layout/DocumentTitleSync";
-import StorefrontPage from "@/storefront/StorefrontPage";
-import ShopPage from "@/pages/shop/ShopPage";
-import ShopProductDetailPage from "@/pages/shop/ShopProductDetailPage";
+import { lazy, Suspense } from "react";
+const StorefrontPage = lazy(() => import("@/storefront/StorefrontPage"));
+const ShopPage = lazy(() => import("@/pages/shop/ShopPage"));
+const ShopProductDetailPage = lazy(() => import("@/pages/shop/ShopProductDetailPage"));
 
 import { adminRoutes } from "./admin";
 import { storeRoutes } from "./store";
 import { sharedRoutes } from "./shared";
 import { workshopRoutes } from "./workshop";
-import { lazy, Suspense } from "react";
 const MarketPage = lazy(() => import("@/pages/market/index"));
 const MarketDetailPage = lazy(() => import("@/pages/market/detail"));
 
@@ -27,7 +27,9 @@ export function AppRoutes() {
                 path="/"
                 element={
                     <PublicLayout>
-                        <StorefrontPage />
+                        <Suspense fallback={<PageFallback />}>
+                            <StorefrontPage />
+                        </Suspense>
                     </PublicLayout>
                 }
             />
@@ -37,7 +39,9 @@ export function AppRoutes() {
                 path="/shop"
                 element={
                     <PublicLayout>
-                        <ShopPage />
+                        <Suspense fallback={<PageFallback />}>
+                            <ShopPage />
+                        </Suspense>
                     </PublicLayout>
                 }
             />
@@ -45,7 +49,9 @@ export function AppRoutes() {
                 path="/shop/:productId"
                 element={
                     <PublicLayout>
-                        <ShopProductDetailPage />
+                        <Suspense fallback={<PageFallback />}>
+                            <ShopProductDetailPage />
+                        </Suspense>
                     </PublicLayout>
                 }
             />

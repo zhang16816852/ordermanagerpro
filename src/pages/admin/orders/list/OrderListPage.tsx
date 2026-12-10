@@ -1,5 +1,9 @@
 import { useNavigate } from 'react-router-dom';
 import { useState } from 'react';
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { OrderDetailDialog } from '@/components/order/OrderDetailDialog';
 import { OrderReturnProcessDialog } from '@/components/order/OrderReturnProcessDialog';
 import { OrderReturnRevertDialog } from '@/components/order/OrderReturnRevertDialog';
@@ -25,6 +29,12 @@ export default function AdminOrderList() {
   const [importOrdersOpen, setImportOrdersOpen] = useState(false);
   const [returnProcessOpen, setReturnProcessOpen] = useState(false);
   const [returnRevertOpen, setReturnRevertOpen] = useState(false);
+  const [confirmDialog, setConfirmDialog] = useState<{
+    title: string;
+    description: string;
+    destructive?: boolean;
+    onConfirm: () => void;
+  } | null>(null);
 
   const {
     statusTab,
@@ -291,29 +301,35 @@ export default function AdminOrderList() {
         allSelectedConsignment={allSelectedConsignment}
         isLoading={confirmOrdersMutation.isPending || addToShippingPoolMutation.isPending || cancelItemsMutation.isPending || directShipMutation.isPending || convertToConsignmentMutation.isPending}
         onConfirmOrders={() => confirmOrdersMutation.mutate(Array.from(selectedOrderIds))}
+        onSyncOrders={() => syncOrdersMutation.mutate()}
         onShipItems={() => setShipToPoolOpen(true)}
         onDirectShipOrders={() => setDirectShipDialogOpen(true)}
         onConvertToConsignment={() => setConvertToConsignmentOpen(true)}
         onShipOrdersToPool={() => setOrderPoolOpen(true)}
-        onCancelItems={() => {
-          if (confirm(`確定要標記這 ${selectedItems.size} 個品項為 取消 嗎？`)) {
-            cancelItemsMutation.mutate({ itemIds: Array.from(selectedItems.keys()), targetStatus: 'cancelled' });
-          }
-        }}
-        onDiscontinueItems={() => {
-          if (confirm(`確定要標記這 ${selectedItems.size} 個品項為 停產 嗎？（同時將變體上架狀態改為停產）`)) {
-            cancelItemsMutation.mutate({ itemIds: Array.from(selectedItems.keys()), targetStatus: 'discontinued' });
-          }
-        }}
+        onRestoreItems={() => cancelItemsMutation.mutate({ itemIds: Array.from(selectedItems.keys()), targetStatus: 'waiting' })}
+        onCancelItems={() => setConfirmDialog({
+          title: '標記為取消',
+          description: `確定要標記這 ${selectedItems.size} 個品項為「取消」嗎？`,
+          onConfirm: () => cancelItemsMutation.mutate({ itemIds: Array.from(selectedItems.keys()), targetStatus: 'cancelled' }),
+        })}
+        onDiscontinueItems={() => setConfirmDialog({
+          title: '標記為停產',
+          description: `確定要標記這 ${selectedItems.size} 個品項為「停產」嗎？（同時將變體上架狀態改為停產）`,
+          destructive: true,
+          onConfirm: () => cancelItemsMutation.mutate({ itemIds: Array.from(selectedItems.keys()), targetStatus: 'discontinued' }),
+        })}
         onConvertToPO={() => setConvertToPOOpen(true)}
         convertToPoDisabled={poItemsSource.length === 0}
         linkedToPO={Array.from(selectedOrderIds).some(id => poLinkMap.has(id))}
         onUnlinkOrders={() => {
           const ids = Array.from(selectedOrderIds).filter(id => poLinkMap.has(id));
           if (ids.length === 0) return;
-          if (window.confirm(`確定要解除這 ${ids.length} 個訂單與採購單的關聯嗎？\n未收貨的數量將從採購單中扣除，並可重新進行採購。`)) {
-            unlinkOrdersMutation.mutate(ids);
-          }
+          setConfirmDialog({
+            title: '解除採購關聯',
+            description: `確定要解除這 ${ids.length} 個訂單與採購單的關聯嗎？\n未收貨的數量將從採購單中扣除，並可重新進行採購。`,
+            destructive: true,
+            onConfirm: () => unlinkOrdersMutation.mutate(ids),
+          });
         }}
         onExportAggregateCSV={handleExportAggregateCSV}
         onExportAggregateExcel={handleExportAggregateExcel}
@@ -439,6 +455,30 @@ export default function AdminOrderList() {
         open={importOrdersOpen}
         onOpenChange={setImportOrdersOpen}
       />
+
+      {/* Confirm Dialog (replaces window.confirm) */}
+      <AlertDialog open={!!confirmDialog} onOpenChange={(open) => !open && setConfirmDialog(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{confirmDialog?.title}</AlertDialogTitle>
+            <AlertDialogDescription className="whitespace-pre-line">
+              {confirmDialog?.description}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogAction
+              className={confirmDialog?.destructive ? 'bg-destructive text-destructive-foreground hover:bg-destructive/90' : undefined}
+              onClick={() => {
+                confirmDialog?.onConfirm();
+                setConfirmDialog(null);
+              }}
+            >
+              確認
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

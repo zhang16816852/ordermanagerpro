@@ -22,28 +22,8 @@ import { EntryDialog } from '@/pages/admin/accounting/components/EntryDialog';
 import { useShippingSettlement } from '@/hooks/useShippingSettlement';
 import { Account, AccountingCategory } from '@/pages/admin/accounting/types';
 
-interface PastePreviewItem {
-  trackingNumber: string;
-  newCost: number;
-  matched: ShipmentRow[];
-  notFound: boolean;
-}
-
-interface ShipmentRow {
-  id: string;
-  docType: string;
-  docCode: string;
-  methodTitle: string;
-  methodCode: string;
-  feePayment: string;
-  cost: number;
-  fee: number;
-  trackingNumber: string | null;
-  shippedAt: string | null;
-  supplierId: string | null;
-  supplierName: string | null;
-  isSettled: boolean;
-}
+import type { PastePreviewItem, ShipmentRow } from './shippingPackagesTabTypes';
+export type { PastePreviewItem, ShipmentRow };
 
 export default function ShippingPackagesTab({ embedded = false }: { embedded?: boolean }) {
   const { settleMutation } = useShippingSettlement();

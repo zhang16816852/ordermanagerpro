@@ -31,6 +31,9 @@ export function SpecLibraryTab() {
         confirmSpecImportJSON,
     } = useSpecData();
 
+    // 唯一權威來源：specification_triggers 表
+    const specTriggers = useSpecStore(s => s.specTriggers);
+
     // 匯入預覽狀態
     const [previewOpen, setPreviewOpen] = useState(false);
     const [previewData, setPreviewData] = useState<any[]>([]);
@@ -167,7 +170,7 @@ export function SpecLibraryTab() {
         type: 'select',
         options: [''],
         sort_order: 0,
-        logic_config: { triggers: [] }
+        logic_config: {}
     });
 
     /**
@@ -179,30 +182,33 @@ export function SpecLibraryTab() {
         // 初始化
         specDefinitions.forEach(s => relations.set(s.id, { isSource: false, isTarget: false, parentNames: [] }));
 
-        // 解析連動
+        // 解析連動（唯一權威來源：specification_triggers 表）
+        const triggersBySource = new Map<string, any[]>();
+        (specTriggers || []).forEach((t: any) => {
+            if (!triggersBySource.has(t.source_spec_id)) triggersBySource.set(t.source_spec_id, []);
+            triggersBySource.get(t.source_spec_id)!.push(t);
+        });
+
         specDefinitions.forEach(s => {
-            const triggers = s.logic_config?.triggers || [];
+            const triggers = triggersBySource.get(s.id) || [];
             if (triggers.length > 0) {
                 const info = relations.get(s.id);
                 if (info) info.isSource = true;
 
                 triggers.forEach((t: any) => {
-                    const targets = t.targets || [];
-                    targets.forEach((tar: any) => {
-                        const targetInfo = relations.get(tar.id);
-                        if (targetInfo) {
-                            targetInfo.isTarget = true;
-                            if (!targetInfo.parentNames.includes(s.name)) {
-                                targetInfo.parentNames.push(s.name);
-                            }
+                    const targetInfo = relations.get(t.target_spec_id);
+                    if (targetInfo) {
+                        targetInfo.isTarget = true;
+                        if (!targetInfo.parentNames.includes(s.name)) {
+                            targetInfo.parentNames.push(s.name);
                         }
-                    });
+                    }
                 });
             }
         });
 
         return relations;
-    }, [specDefinitions]);
+    }, [specDefinitions, specTriggers]);
 
     /**
      * 搜尋過濾 (用於 Grid 模式)
@@ -225,11 +231,8 @@ export function SpecLibraryTab() {
 
         // 1. 找出所有作為「連動目標」的規格 ID (用於決定誰是根節點)
         const targetIds = new Set<string>();
-        specDefinitions.forEach(s => {
-            const triggers = s.logic_config?.triggers || [];
-            triggers.forEach((t: any) => {
-                (t.targets || []).forEach((tar: any) => targetIds.add(tar.id));
-            });
+        (specTriggers || []).forEach((t: any) => {
+            if (t?.target_spec_id) targetIds.add(t.target_spec_id);
         });
 
         const query = searchQuery.toLowerCase().trim();
@@ -249,16 +252,16 @@ export function SpecLibraryTab() {
                 children: []
             };
 
-            const triggers = spec.logic_config?.triggers || [];
+            const triggers = (specTriggers || []).filter((t: any) => t.source_spec_id === spec.id);
             triggers.forEach((t: any) => {
-                const relType = t.type === 'quantity' ? 'quantity' : 'visibility';
-                const prefix = t.operator === 'ne' ? '不等於 ' : '';
-                (t.targets || []).forEach((tar: any) => {
-                    const childSpec = specDefinitions.find(s => s.id === tar.id);
-                    if (childSpec) {
-                        node.children.push(buildTree(childSpec, prefix + (t.on_value ?? ''), spec.id, relType, currentPath));
-                    }
-                });
+                const relType = t.relation_type === 'quantity' ? 'quantity' : 'visibility';
+                const dsl = t.condition_dsl || {};
+                const prefix = dsl.operator === 'ne' ? '不等於 ' : '';
+                const onValue = dsl.on_value ?? '';
+                const childSpec = specDefinitions.find(s => s.id === t.target_spec_id);
+                if (childSpec) {
+                    node.children.push(buildTree(childSpec, prefix + onValue, spec.id, relType, currentPath));
+                }
             });
 
             // 子節點排序
@@ -312,7 +315,7 @@ export function SpecLibraryTab() {
         }
 
         return roots;
-    }, [specDefinitions, viewMode, searchQuery]);
+    }, [specDefinitions, specTriggers, viewMode, searchQuery]);
     const openSpecDialog = (spec: SpecDefinition | null = null) => {
         if (spec) {
             setEditingSpec(spec);

@@ -14,34 +14,10 @@ import { toast } from 'sonner';
 import { Globe, Plus, Search, ArrowLeft, FileText, X, Trash2 } from 'lucide-react';
 
 // ---- Types ----
-interface LinkedPO {
-  id: string;
-  poCode: string;
-  poDate: string;
-  supplier: string;
-  itemCount: number;
-  totalQty: number;
-  consolidationWeight: number | null;
-  status: 'linked' | 'confirmed';
-}
+import type { LinkedPO, ConsolidationShipment } from './crossBorderTypes';
+export type { LinkedPO, ConsolidationShipment };
 
-interface ConsolidationShipment {
-  id: string;
-  code: string;
-  name: string;
-  date: string;
-  status: 'draft' | 'pending' | 'shipped' | 'received' | 'cancelled';
-  createdBy: string;
-  createdAt: string;
-  warehouseName: string;
-  customsClearanceNumber: string;
-  shippingType: 'sea_fast' | 'sea' | 'air';
-  linkedPOs: LinkedPO[];
-  note: string;
-  consolidationTotalWeight: number | null;  // 集運倉總重（使用者填入，價格依據）
-  freightAmount: number | null;             // 運費金額（使用者填入）
-  freightCurrency: string;
-}
+// Types moved to crossBorderTypes.ts  // 集運倉總重（使用者填入，價格依據）
 
 // ---- Mock Data ----
 const MOCK_SHIPMENTS: ConsolidationShipment[] = [
@@ -594,4 +570,5 @@ export default function CrossBorderPage() {
       </Card>
     </div>
   );
+
 }

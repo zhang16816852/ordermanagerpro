@@ -43,23 +43,8 @@ import {
 } from "lucide-react";
 import type { DateRange } from "react-day-picker";
 
-interface CustomerStatementDialogProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}
-
-interface PreviewNote {
-  id: string;
-  code?: string | null;
-  status?: string | null;
-  payment_status?: string | null;
-  shipped_at?: string | null;
-  shipping_fee?: number | null;
-  delivery_method_title?: string | null;
-  sales_note_items?:
-    | { quantity?: number | null; order_item?: { unit_price?: number | null; line_type?: string | null } | null }[]
-    | null;
-}
+import type { CustomerStatementDialogProps, PreviewNote } from './customerStatementDialogTypes';
+export type { CustomerStatementDialogProps, PreviewNote };
 
 const PREVIEW_ROW_LIMIT = 200;
 

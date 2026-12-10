@@ -42,17 +42,8 @@ import {
   type OptionGroupSuggestion,
 } from '@/utils/variantGeneration';
 
-interface VariantOptionsEditorProps {
-  groups: OptionGroupInput[];
-  onChange: (groups: OptionGroupInput[]) => void;
-  suggestions?: OptionGroupSuggestion[];
-  suggestionsLoading?: boolean;
-  onImportSuggestion?: (sug: OptionGroupSuggestion) => void;
-  onImportAllSuggestions?: () => void;
-  // 「本變體選值」：供單一變體編輯時指定每群組使用的值（每群組限一個，valueId 為空字串＝取消）
-  selectedValueIds?: Record<string, string>;
-  onSelectValue?: (groupId: string, valueId: string) => void;
-}
+import type { VariantOptionsEditorProps } from './variantOptionsEditorTypes';
+export type { VariantOptionsEditorProps };
 
 function SortableGroupCard({
   id,

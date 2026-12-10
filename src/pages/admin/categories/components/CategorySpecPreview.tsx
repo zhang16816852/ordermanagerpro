@@ -33,17 +33,7 @@ export function CategorySpecPreview({ categoryId, activeConfiguration, specDefin
             if (!down.has(sid)) down.set(sid, []);
             down.get(sid)!.push(tid);
         });
-        // 相容舊邏輯：表為空時退回 logic_config.triggers
-        if (down.size === 0) {
-            (specDefinitions || []).forEach((s: any) => {
-                (s.logic_config?.triggers || []).forEach((t: any) => {
-                    (t.targets || []).forEach((tar: any) => {
-                        if (!down.has(s.id)) down.set(s.id, []);
-                        down.get(s.id)!.push(tar.id);
-                    });
-                });
-            });
-        }
+        // 唯一權威來源：specification_triggers 表（store.specTriggers）。logic_config.triggers 為已廢棄 fallback。
 
         const all = new Set(ids);
         const queue = [...ids];

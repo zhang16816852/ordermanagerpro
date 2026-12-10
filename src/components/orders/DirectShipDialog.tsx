@@ -40,6 +40,7 @@ export interface DirectShipItemLine {
   variantId?: string | null;
   name: string;
   quantity: number;
+  unitPrice?: number | null;
   lineType?: 'sale' | 'exchange' | 'return' | 'defective';
   isRepair?: boolean;
 }
@@ -168,7 +169,7 @@ export function DirectShipDialog({
     }
     setShipQty(initQty);
     setRemovedItems(new Set());
-  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open]);
 
   // 地址與店家目前地址不同時自動勾選「同步至店鋪」（僅地址異動觸發；相同時不主動取消）
   useEffect(() => {
@@ -405,6 +406,42 @@ export function DirectShipDialog({
               )}
             </div>
           )}
+
+          {/* 本次出貨合計預覽 */}
+          {(() => {
+            let totalQty = 0;
+            let totalAmount = 0;
+            let lineCount = 0;
+            for (const o of orders) {
+              for (const it of o.items || []) {
+                if (removedItems.has(it.id)) continue;
+                const q = shipQty[it.id];
+                const qty = (typeof q === 'number' && q > 0) ? q : (q === 0 ? 0 : it.quantity);
+                if (qty <= 0) continue;
+                lineCount += 1;
+                totalQty += qty;
+                totalAmount += qty * (it.unitPrice ?? 0);
+              }
+            }
+            if (lineCount === 0) return null;
+            return (
+              <div className="rounded-lg border bg-muted/30 px-4 py-3 text-sm space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">本次出貨品項</span>
+                  <span className="font-medium">{lineCount} 項・{totalQty} 件</span>
+                </div>
+                {totalAmount > 0 && (
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground">商品小計</span>
+                    <span className="font-medium">${totalAmount.toLocaleString()}</span>
+                  </div>
+                )}
+                <div className="flex items-center justify-between border-t pt-1 mt-1">
+                  <span className="font-medium">出貨後將建立 {storeGroups.length} 張銷貨單</span>
+                </div>
+              </div>
+            );
+          })()}
 
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">

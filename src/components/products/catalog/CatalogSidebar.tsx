@@ -39,14 +39,17 @@ export function CatalogSidebar({
     };
 
     const { brands, isLoading: brandsLoading } = useBrands();
-    const { fetchSpecs, specDefinitions, categoryLinks, categories, categoryHierarchy, isLoading: specsLoading } = useSpecStore();
+    const { fetchSpecs, fetchCategories, specDefinitions, categoryLinks, categories, categoryHierarchy, isLoading: specsLoading } = useSpecStore();
     const { allSeries } = useBrandSeriesCache();
 
     useEffect(() => {
         if (specDefinitions.length === 0 || categoryLinks.length === 0) {
-            fetchSpecs();
+            fetchSpecs(true);
         }
-    }, [fetchSpecs, specDefinitions.length, categoryLinks.length]);
+        if (categories.length === 0 || categoryHierarchy.length === 0) {
+            fetchCategories(true);
+        }
+    }, [fetchSpecs, fetchCategories, specDefinitions.length, categoryLinks.length, categories.length, categoryHierarchy.length]);
 
     const seriesByBrand = useMemo(() => {
         const map: Record<string, typeof allSeries> = {};

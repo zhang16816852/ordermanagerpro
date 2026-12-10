@@ -85,7 +85,8 @@ export function getStaticSpecTree(specDefinitions: any[]): { spec: any; level: n
     const childToParent = new Map<string, string>();
 
     specDefinitions.forEach(spec => {
-        const triggers = spec.logic_config?.triggers || spec.logicConfig?.triggers;
+        // logic_config.triggers 已廢棄；getStaticSpecTree 未被呼叫，保留空陣列
+        const triggers: any[] = [];
         triggers?.forEach((t: any) => {
             const targets = t.targets || (t as any).target_ids?.map((tid: string) => ({ id: tid })) || [];
             targets.forEach((tar: any) => {

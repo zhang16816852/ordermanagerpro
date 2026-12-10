@@ -13,8 +13,10 @@ interface BatchActionBarProps {
   allSelectedConsignment: boolean;
   linkedToPO: boolean;
   onConfirmOrders: () => void;
+  onSyncOrders?: () => void;
   onShipItems: () => void;
   onCancelItems: () => void;
+  onRestoreItems?: () => void;
   onDiscontinueItems: () => void;
   onDirectShipOrders: () => void;
   onConvertToConsignment: () => void;
@@ -40,8 +42,10 @@ export function BatchActionBar({
   allSelectedConsignment,
   linkedToPO,
   onConfirmOrders,
+  onSyncOrders,
   onShipItems,
   onCancelItems,
+  onRestoreItems,
   onDiscontinueItems,
   onDirectShipOrders,
   onConvertToConsignment,
@@ -183,6 +187,18 @@ export function BatchActionBar({
                     解除採購
                   </Button>
                 )}
+                {onSyncOrders && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={onSyncOrders}
+                    disabled={isLoading}
+                    className="rounded-full shadow-inner active:scale-95 transition-colors duration-150"
+                  >
+                    <CheckSquare className="h-4 w-4 mr-2" />
+                    同步出貨狀態
+                  </Button>
+                )}
                 <span className="w-px h-6 bg-primary-foreground/30" />
                 <Button
                   variant="destructive"
@@ -230,6 +246,18 @@ export function BatchActionBar({
                   >
                     <Unlink className="h-4 w-4 mr-2" />
                     解除採購
+                  </Button>
+                )}
+                {onRestoreItems && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={onRestoreItems}
+                    disabled={isLoading}
+                    className="rounded-full shadow-inner active:scale-95 transition-colors duration-150"
+                  >
+                    <CheckSquare className="h-4 w-4 mr-2" />
+                    還原待出貨
                   </Button>
                 )}
                 <Button
@@ -303,7 +331,7 @@ export function BatchActionBar({
           </span>
         </div>
 
-        <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1 snap-x snap-mandatory">
+        <div className="flex flex-wrap gap-2 -mx-1 px-1">
           {statusTab === 'pending' && viewMode === 'orders' && (
             <Button
               variant="secondary"
@@ -340,6 +368,19 @@ export function BatchActionBar({
                 刪除
               </Button>
             </>
+          )}
+
+          {statusTab === 'processing' && viewMode === 'orders' && !isRep && onSyncOrders && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={onSyncOrders}
+              disabled={isLoading}
+              className="snap-start shrink-0"
+            >
+              <CheckSquare className="h-4 w-4 mr-1.5" />
+              同步出貨狀態
+            </Button>
           )}
 
           {statusTab === 'processing' && viewMode === 'orders' && !isRep && (
@@ -414,6 +455,19 @@ export function BatchActionBar({
                 刪除
               </Button>
             </>
+          )}
+
+          {viewMode === 'items' && !isRep && onRestoreItems && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={onRestoreItems}
+              disabled={isLoading}
+              className="snap-start shrink-0"
+            >
+              <CheckSquare className="h-4 w-4 mr-1.5" />
+              還原待出貨
+            </Button>
           )}
 
           {viewMode === 'items' && !isRep && (

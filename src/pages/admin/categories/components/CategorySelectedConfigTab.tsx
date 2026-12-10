@@ -1,4 +1,5 @@
 import React from 'react';
+import { useSpecStore } from '@/store/useSpecStore';
 import { Settings2, Link as LinkIcon, X, GripVertical, ChevronRight, ChevronDown } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -188,6 +189,11 @@ export const CategorySelectedConfigTab = ({
     onToggleRequired,
     inheritedSpecs = []
 }: CategorySelectedConfigTabProps) => {
+    const { specTriggers } = useSpecStore();
+
+    // 唯一權威來源：specification_triggers 表
+    const triggersOf = (specId: string) => (specTriggers || []).filter((t: any) => t.source_spec_id === specId);
+
     // 建立已選規格的樹狀結構
     const selectedTree = React.useMemo(() => {
         // 1. 獲取所有已選取規格的 ID 集合
@@ -199,22 +205,16 @@ export const CategorySelectedConfigTab = ({
 
             // 2. 找出此規格的所有子規格（根據資料庫定義）
             const childrenSpecs = specDefinitions.filter(s => {
-                const triggers = s.logic_config?.triggers || s.logicConfig?.triggers || [];
-                return triggers.some((t: any) => {
-                    const targets = t.targets || t.target_ids?.map((tid: string) => ({ id: tid })) || [];
-                    return targets.some((tar: any) => tar.id === spec.id); // 這裡邏輯反了，應該是找以 spec 為 parent 的子項目
-                });
+                const triggers = triggersOf(spec.id);
+                return triggers.some((t: any) => t.target_spec_id === s.id);
             });
 
             // 修正：找出以目前 spec 為父節點的已選取規格
             const children = activeConfiguration
                 .filter(c => {
                     const childSpec = specDefinitions.find(s => s.id === c.id);
-                    const triggers = spec.logic_config?.triggers || spec.logicConfig?.triggers || [];
-                    return triggers.some((t: any) => {
-                        const targets = t.targets || t.target_ids?.map((tid: string) => ({ id: tid })) || [];
-                        return targets.some((tar: any) => tar.id === c.id);
-                    });
+                    const triggers = triggersOf(spec.id);
+                    return triggers.some((t: any) => t.target_spec_id === c.id);
                 })
                 .map(c => buildNode(c))
                 .filter(Boolean);
@@ -229,17 +229,14 @@ export const CategorySelectedConfigTab = ({
                 const hasSelectedParent = activeConfiguration.some(other => {
                     if (other.id === c.id) return false;
                     const parentSpec = specDefinitions.find(s => s.id === other.id);
-                    const triggers = parentSpec?.logic_config?.triggers || parentSpec?.logicConfig?.triggers || [];
-                    return triggers.some((t: any) => {
-                        const targets = t.targets || t.target_ids?.map((tid: string) => ({ id: tid })) || [];
-                        return targets.some((tar: any) => tar.id === c.id);
-                    });
+                    const triggers = triggersOf(other.id);
+                    return triggers.some((t: any) => t.target_spec_id === c.id);
                 });
                 return !hasSelectedParent;
             })
             .map(c => buildNode(c))
             .filter(Boolean);
-    }, [activeConfiguration, specDefinitions]);
+    }, [activeConfiguration, specDefinitions, specTriggers]);
 
     const sensors = useSensors(
         useSensor(PointerSensor, {
