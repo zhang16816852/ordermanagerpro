@@ -162,7 +162,23 @@ export function ShipDialog({
                       <TableHead className="text-right">數量</TableHead>
                       <TableHead className="text-right">單價</TableHead>
                       <TableHead className="text-right">小計</TableHead>
-                      <TableHead className="w-16 text-center">寄賣</TableHead>
+                      <TableHead className="w-20 text-center">
+                        <div className="flex flex-col items-center gap-1">
+                          <span>寄賣</span>
+                          <Switch
+                            checked={group.items.filter(i => !i.order_item?.order?.consignment_mode).every(i => !!consignmentOverrideMap[i.order_item_id]) && group.items.some(i => !i.order_item?.order?.consignment_mode)}
+                            onCheckedChange={(v) => {
+                              group.items.forEach((it) => {
+                                if (!it.order_item?.order?.consignment_mode) {
+                                  onConsignmentOverrideChange(it.order_item_id, v);
+                                }
+                              });
+                            }}
+                            title="批次切換本店所有一般品項為寄賣出貨"
+                            aria-label="批次切換寄賣"
+                          />
+                        </div>
+                      </TableHead>
                       <TableHead>出貨來源</TableHead>
                     </TableRow>
                   </TableHeader>

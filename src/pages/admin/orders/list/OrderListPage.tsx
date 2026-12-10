@@ -343,6 +343,8 @@ export default function AdminOrderList() {
         onOpenChange={setShipToPoolOpen}
         groupedItems={groupedSelections}
         isLoading={addToShippingPoolMutation.isPending}
+        onUpdateQuantity={handleUpdateItemQuantity}
+        onRemoveItem={(id) => setSelectedItems((prev) => { const next = new Map(prev); next.delete(id); return next; })}
         onConfirm={() => addToShippingPoolMutation.mutate(Array.from(selectedItems.values()), {
           onSuccess: () => {
             setShipToPoolOpen(false);
@@ -357,7 +359,7 @@ export default function AdminOrderList() {
         onOpenChange={setOrderPoolOpen}
         groupedItems={orderPoolGroupedItems}
         isLoading={addToShippingPoolMutation.isPending}
-        onConfirm={() => addToShippingPoolMutation.mutate(Object.values(orderPoolGroupedItems).flatMap(g => g.items), {
+        onConfirmItems={(items) => addToShippingPoolMutation.mutate(items, {
           onSuccess: () => {
             setOrderPoolOpen(false);
             setSelectedOrderIds(new Set());

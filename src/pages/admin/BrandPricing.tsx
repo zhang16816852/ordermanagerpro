@@ -37,6 +37,8 @@ export default function AdminStorePricing() {
     toggleAll,
     applyBatchPrice,
     getTotalSelectableCount,
+    getSelectedInFiltered,
+    clearSelection,
   } = useBrandPricingSelection({ existingPrices, allVariants });
 
   const {
@@ -106,6 +108,10 @@ export default function AdminStorePricing() {
   const isLoading = productsLoading || storesLoading || variantsLoading;
   const totalSelectableCount = getTotalSelectableCount(filteredProducts);
 
+  useEffect(() => {
+    clearSelection();
+  }, [filteredProducts]);
+
   return (
     <div className="space-y-6">
       <BrandPricingHeader onRefresh={forceRefresh} />
@@ -117,7 +123,7 @@ export default function AdminStorePricing() {
       />
 
       <BrandPricingBatchEditor
-        selectedCount={selectedProducts.size}
+        selectedCount={getSelectedInFiltered(filteredProducts, displayedVariantsOf)}
         isPending={saveMutation.isPending}
         canSave={!!selectedStore}
         onApplyBatchPrice={applyBatchPrice}
@@ -145,7 +151,7 @@ export default function AdminStorePricing() {
             displayedVariantsOf={displayedVariantsOf}
             onToggleProduct={toggleProduct}
             onToggleExpanded={toggleExpanded}
-            onToggleAll={() => toggleAll(filteredProducts)}
+            onToggleAll={() => toggleAll(filteredProducts, displayedVariantsOf)}
             onPriceChange={handlePriceChange}
           />
         </div>

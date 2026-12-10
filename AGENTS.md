@@ -1455,6 +1455,7 @@ App 啟動 → CacheService.init()（src/services/cacheService.ts）
 - 沿用既有 library，引入新套件前先檢查 package.json
 - import 用 `@/` 別名（對應 `src/`）
 - 程式碼變更後跑 `npm run typecheck` 與 `npm run lint`
+- **測試網址一律採用 `http://localhost:8080/`**（dev server 連接埠 8080）；修改後使用 `@browser`（in-app browser）操作瀏覽器測試，不得使用其他連接埠或網址
 - jsonb 參數 RPC（`p_items`/`p_groups`/`p_variants` 等）一律**直接傳 JS 陣列/物件**，**勿 `JSON.stringify()`**（詳見「變體批次建立改用單一交易 RPC」的 ⚠️ 慣例）
 - 修改 `src/integrations/supabase/types.ts` 不要手動編輯，改 schema 後用 `npm run supabase:types` 重新產生
 

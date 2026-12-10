@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { ProductWithDetails } from '@/types/product';
 import type { ExistingStorePrice, PriceEntry } from './brandPricingTypes';
 import { getProductVariants, type VariantLike } from './brandPricingUtils';
@@ -58,23 +58,41 @@ export const useBrandPricingSelection = ({
     });
   };
 
-  const toggleAll = (filteredProducts: ProductWithDetails[]) => {
-    const allKeys: string[] = [];
-    filteredProducts.forEach((p) => {
-      const variants = getProductVariants(allVariants, p.id);
-      if (variants.length > 0 && !p.unified_pricing) {
-        variants.forEach((v) => allKeys.push(`${p.id}:${v.id}`));
-      } else {
-        allKeys.push(p.id);
-      }
-    });
-
-    if (selectedProducts.size === allKeys.length) {
+  const toggleAll = (filteredProducts: ProductWithDetails[], displayedVariantsOf?: (variants: VariantLike[]) => VariantLike[]) => {
+    const allKeys = getAllKeys(filteredProducts, displayedVariantsOf);
+    const allSelected = allKeys.length > 0 && allKeys.every((k) => selectedProducts.has(k));
+    if (allSelected) {
       setSelectedProducts(new Set());
     } else {
       setSelectedProducts(new Set(allKeys));
     }
   };
+
+  const getAllKeys = (filteredProducts: ProductWithDetails[], displayedVariantsOf?: (variants: VariantLike[]) => VariantLike[]) => {
+    const keys: string[] = [];
+    filteredProducts.forEach((p) => {
+      const variants = getProductVariants(allVariants, p.id);
+      const displayed = displayedVariantsOf ? displayedVariantsOf(variants) : variants;
+      const shown = displayed.length > 0 ? displayed : variants;
+      if (shown.length > 0 && !p.unified_pricing) {
+        shown.forEach((v) => keys.push(`${p.id}:${v.id}`));
+      } else {
+        keys.push(p.id);
+      }
+    });
+    return keys;
+  };
+
+  const getSelectedInFiltered = (filteredProducts: ProductWithDetails[], displayedVariantsOf?: (variants: VariantLike[]) => VariantLike[]) => {
+    const allKeys = new Set(getAllKeys(filteredProducts, displayedVariantsOf));
+    let count = 0;
+    selectedProducts.forEach((k) => {
+      if (allKeys.has(k)) count += 1;
+    });
+    return count;
+  };
+
+  const clearSelection = useCallback(() => setSelectedProducts(new Set()), []);
 
   const applyBatchPrice = (value: string) => {
     const newEntries = { ...priceEntries };
@@ -105,5 +123,7 @@ export const useBrandPricingSelection = ({
     toggleAll,
     applyBatchPrice,
     getTotalSelectableCount,
+    getSelectedInFiltered,
+    clearSelection,
   };
 };
