@@ -27,6 +27,12 @@ export interface SalesNoteItemOrderItem {
   is_repair?: boolean | null;
   line_note: string | null;
   cost_match_status: string | null;
+  cost_source_po_item_id?: string | null;
+  cost_source_po?: {
+    id: string;
+    purchase_order_id: string;
+    purchase_orders?: { id: string; supplier_order_number: string | null } | null;
+  } | null;
   order?: { code: string | null } | null;
   product?: { name: string | null; code: string | null } | null;
   product_variant?: { name: string | null; sku: string | null } | null;

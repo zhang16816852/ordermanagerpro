@@ -53,6 +53,12 @@ export function ReferenceViewer({ referenceType, referenceId, open, onOpenChange
               order_id,
               unit_price,
               sort_order,
+              cost_source_po_item_id,
+              cost_source_po:purchase_order_items!cost_source_po_item_id(
+                id,
+                purchase_order_id,
+                purchase_orders:purchase_order_id(id, supplier_order_number)
+              ),
               order:orders(code),
               product:products(name, code),
               product_variant:product_variants(name),
@@ -92,6 +98,8 @@ export function ReferenceViewer({ referenceType, referenceId, open, onOpenChange
             id: item.id,
             orderItemId: item.order_item?.id,
             orderCode: item.order_item?.order?.code,
+            purchaseOrderId: item.order_item?.cost_source_po?.purchase_orders?.id ?? null,
+            purchaseOrderCode: item.order_item?.cost_source_po?.purchase_orders?.supplier_order_number ?? null,
             quantity: item.quantity,
             productName: item.order_item?.product?.name || '未知產品',
             productSku: item.order_item?.product?.code || '-',

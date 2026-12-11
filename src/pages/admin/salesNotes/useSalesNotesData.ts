@@ -328,6 +328,8 @@ export function useSalesNotesData({
             id: item.id,
             orderItemId: item.order_item?.id,
             orderCode: item.order_item?.order?.code ?? undefined,
+            purchaseOrderId: item.order_item?.cost_source_po?.purchase_orders?.id ?? null,
+            purchaseOrderCode: item.order_item?.cost_source_po?.purchase_orders?.supplier_order_number ?? null,
             productId: item.order_item?.product_id ?? null,
             variantId: item.order_item?.variant_id ?? null,
             quantity: item.quantity,

@@ -248,6 +248,8 @@ export default function StoreSalesNotes() {
             id: item.id,
             orderItemId: (item as any).order_items?.id,
             orderCode: (item as any).order_items?.order?.code,
+            purchaseOrderId: (item as any).order_items?.cost_source_po?.purchase_orders?.id ?? null,
+            purchaseOrderCode: (item as any).order_items?.cost_source_po?.purchase_orders?.supplier_order_number ?? null,
             quantity: item.quantity,
             returnedQuantity: (item as any).returned_quantity ?? 0,
             productSku: item.order_items?.product?.code || '',

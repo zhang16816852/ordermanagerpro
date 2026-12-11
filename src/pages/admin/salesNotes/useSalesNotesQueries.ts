@@ -85,6 +85,12 @@ export function useSalesNotesQueries({
               line_type,
               line_note,
               cost_match_status,
+              cost_source_po_item_id,
+              cost_source_po:purchase_order_items!cost_source_po_item_id(
+                id,
+                purchase_order_id,
+                purchase_orders:purchase_order_id(id, supplier_order_number)
+              ),
               order:orders(code),
               product:products(name, code),
               product_variant:product_variants(name, sku)

@@ -436,7 +436,6 @@ export function SalesNoteDetailDialog({
                                                 <TableRow>
                                                     <TableHead className="w-8"></TableHead>
                                                     <TableHead>產品名稱</TableHead>
-                                                    <TableHead className="text-xs">來源訂單</TableHead>
                                                     <TableHead className="text-right">數量</TableHead>
                                                     {dragItems[0]?.unitPrice !== undefined && (
                                                         <TableHead className="text-right">單價</TableHead>
@@ -444,6 +443,7 @@ export function SalesNoteDetailDialog({
                                                     {dragItems[0]?.unitCost !== undefined && (
                                                         <TableHead className="text-right">成本</TableHead>
                                                     )}
+                                                    <TableHead className="text-xs">來源/採購</TableHead>
                                                 </TableRow>
                                             </TableHeader>
                                             <TableBody>
@@ -469,9 +469,6 @@ export function SalesNoteDetailDialog({
                                                                     已退 {item.returnedQuantity}
                                                                 </Badge>
                                                             )}
-                                                        </TableCell>
-                                                        <TableCell className="text-xs font-mono text-muted-foreground">
-                                                            {item.orderCode || "-"}
                                                         </TableCell>
                                                         <TableCell className="text-right font-medium">{item.quantity}</TableCell>
                                                         {item.unitPrice !== undefined && (
@@ -501,6 +498,12 @@ export function SalesNoteDetailDialog({
                                                                 )}
                                                             </TableCell>
                                                         )}
+                                                        <TableCell className="text-xs font-mono text-muted-foreground">
+                                                            <div>{item.orderCode || "-"}</div>
+                                                            {item.purchaseOrderCode && (
+                                                                <div className="text-[10px] text-blue-600 mt-0.5">PO: {item.purchaseOrderCode}</div>
+                                                            )}
+                                                        </TableCell>
                                                     </SortableSalesNoteRow>
                                                 ))}
                                                 {dragItems.length === 0 && (

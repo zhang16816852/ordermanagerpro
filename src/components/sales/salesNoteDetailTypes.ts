@@ -5,6 +5,10 @@ export interface SalesNoteItem {
   id: string;
   orderItemId?: string;
   orderCode?: string;
+  /** 採購單 ID（cost_source_po_item_id → purchase_order_items → purchase_orders） */
+  purchaseOrderId?: string | null;
+  /** 採購單號（supplier_order_number） */
+  purchaseOrderCode?: string | null;
   productId?: string | null;
   variantId?: string | null;
   quantity: number;

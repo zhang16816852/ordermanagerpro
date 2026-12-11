@@ -79,9 +79,13 @@ export function useInventory() {
 
     const filteredData = formattedData
         .filter(item => {
-            const matchesSearch =
-                item.name.toLowerCase().includes(search.toLowerCase()) ||
-                item.code.toLowerCase().includes(search.toLowerCase());
+            const tokens = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
+            const matchesSearch = tokens.length === 0
+                ? true
+                : tokens.every(tok =>
+                    item.name.toLowerCase().includes(tok) ||
+                    item.code.toLowerCase().includes(tok)
+                  );
 
             if (!matchesSearch) return false;
 
