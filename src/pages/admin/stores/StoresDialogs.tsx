@@ -148,7 +148,7 @@ export function StoresDialogs({ c }: { c: StoresController }) {
           <div className="space-y-4">
             <div>
               <Label htmlFor="invite-email">Email</Label>
-              <Input id="invite-email" type="email" value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} placeholder="member@example.com" />
+              <Input aria-label="invite email" id="invite-email" type="email" value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} placeholder="member@example.com" />
             </div>
             <div>
               <Label htmlFor="invite-store">店鋪</Label>

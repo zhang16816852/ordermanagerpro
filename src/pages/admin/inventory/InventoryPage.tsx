@@ -231,7 +231,7 @@ export default function AdminInventory() {
                     <div className="flex flex-col md:flex-row items-center justify-between gap-4 p-4 bg-muted/20 border rounded-xl">
                         <div className="relative w-full md:w-80">
                             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground opacity-50" />
-                            <Input
+                            <Input aria-label="搜尋名稱或 SKU..."
                                 placeholder="搜尋名稱或 SKU..."
                                 value={search}
                                 onChange={(e) => setSearch(e.target.value)}

@@ -17,7 +17,7 @@ export function OrderNotesCard({ notes, createdAt, onNotesChange }: OrderNotesCa
                 </CardDescription>
             </CardHeader>
             <CardContent>
-                <Textarea
+                <Textarea aria-label="輸入訂單備註..."
                     placeholder="輸入訂單備註..."
                     value={notes}
                     onChange={(e) => onNotesChange(e.target.value)}

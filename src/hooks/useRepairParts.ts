@@ -258,34 +258,18 @@ export function useRepairPartMutations() {
 
   const saveLinks = async (partId: string, links: RepairPartLinkInput[], keepIds: string[]) => {
     const db = supabase as any;
-    // 先刪除被移除的連結（即使結果為空集合也要執行，否則無法清空全部連結）
-    const removedIds = keepIds.filter(id => !links.some(l => l.id === id));
-    if (removedIds.length > 0) {
-      const { error } = await db.from('repair_part_variants').delete().in('id', removedIds);
-      if (error) throw error;
-    }
-    if (links.length === 0) return;
-    // 維持「每個零件恰有一筆預設連結」：多筆預設時以第一筆為準，其餘取消
-    const firstDefault = links.findIndex(l => l.is_default);
-    const normalized = links.map((l, i) => ({
-      ...l,
-      is_default: firstDefault === -1 ? i === 0 : i === firstDefault,
+    const payload = links.map(l => ({
+      id: l.id || null,
+      product_id: l.product_id,
+      variant_id: l.variant_id || null,
+      spec_label: l.spec_label || null,
+      is_default: !!l.is_default,
     }));
-    for (const link of normalized) {
-      const row = {
-        repair_part_id: partId,
-        product_id: link.product_id,
-        variant_id: link.variant_id || null,
-        spec_label: link.spec_label || null,
-        is_default: link.is_default,
-      };
-      if (link.id && keepIds.includes(link.id)) {
-        const { error } = await db.from('repair_part_variants').update(row).eq('id', link.id);
-        if (error) throw error;
-      } else {
-        const { error } = await db.from('repair_part_variants').insert(row);
-        if (error) throw error;
-      }
+    const { data, error } = await db.rpc('upsert_repair_part_links', { p_part_id: partId, p_links: payload });
+    if (error) throw error;
+    const result = data as { ok?: boolean; reason?: string } | null;
+    if (result && result.ok === false) {
+      throw new Error(result.reason || '連結儲存失敗');
     }
   };
 
@@ -363,14 +347,24 @@ export function useRepairPartMutations() {
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await (supabase as any).from('repair_parts').delete().eq('id', id);
+      const { data, error } = await (supabase as any).rpc('delete_repair_part_if_safe', { p_part_id: id });
       if (error) throw error;
+      const result = data as { ok?: boolean; reason?: string; adopted_by?: Array<{ label?: string }> } | null;
+      if (result && result.ok === false) {
+        const err = new Error(result.reason || '刪除失敗') as any;
+        const labels = (result.adopted_by || []).map((b: any) => b?.label).filter(Boolean).join('、');
+        err.hint = labels ? `被引用：${labels}` : '';
+        err.reason = result.reason;
+        throw err;
+      }
     },
     onSuccess: () => {
       invalidate();
       toast.success('零件已刪除');
     },
-    onError: (err: any) => toast.error('刪除失敗：' + getErrorMessage(err)),
+    onError: (err: any) => toast.error(err?.reason ? `刪除失敗：${err.reason}` : `刪除失敗：${getErrorMessage(err)}`, {
+      description: err?.hint || undefined,
+    }),
   });
 
   return { createMutation, updateMutation, deleteMutation };

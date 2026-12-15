@@ -76,7 +76,7 @@ export function CorrectAddTable({
                                                 <TableCell className="text-right">{p.quantity}</TableCell>
                                                 <TableCell className="text-right text-muted-foreground">{formatCurrency(oi?.unit_price || 0)}</TableCell>
                                                 <TableCell className="text-right">
-                                                    <Input
+                                                    <Input aria-label="0"
                                                         type="number"
                                                         min={0}
                                                         max={p.quantity}
@@ -129,7 +129,7 @@ export function CorrectAddTable({
                                                 <TableCell className="text-right">{c.available}</TableCell>
                                                 <TableCell className="text-right text-muted-foreground">{formatCurrency(c.unit_price)}</TableCell>
                                                 <TableCell className="text-right">
-                                                    <Input
+                                                    <Input aria-label="0"
                                                         type="number"
                                                         min={0}
                                                         max={c.available}

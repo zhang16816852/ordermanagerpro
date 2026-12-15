@@ -160,7 +160,7 @@ export function BatchEditDialog({
                           </Select>
                           {customMode && (
                             <div className="flex items-center gap-2">
-                              <Input
+                              <Input aria-label="新值名稱"
                                 className="h-8 flex-1"
                                 placeholder="新值名稱"
                                 value={entry.newOptionValueLabel || ''}
@@ -168,7 +168,7 @@ export function BatchEditDialog({
                               />
                               {isColorGroup && (
                                 <>
-                                  <Input
+                                  <Input aria-label="#RRGGBB"
                                     className="h-8 w-[110px] font-mono"
                                     placeholder="#RRGGBB"
                                     maxLength={7}
@@ -194,7 +194,7 @@ export function BatchEditDialog({
                       onOrderChange={refs => updateBatchEntry(idx, { modelRefs: refs })}
                     />
                   ) : (
-                    <Input
+                    <Input aria-label="輸入新值"
                       type={opt?.type === 'number' ? 'number' : 'text'}
                       step={opt?.type === 'number' ? '0.01' : undefined}
                       placeholder="輸入新值"

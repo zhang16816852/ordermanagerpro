@@ -99,7 +99,7 @@ export function OrderFilterBar({
 
       <div className="relative w-48">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-        <input
+        <input aria-label="搜尋商品"
           type="text"
           placeholder="搜尋商品"
           className="h-9 w-full rounded-md border border-input bg-background pl-9 pr-3 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"

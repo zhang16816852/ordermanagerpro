@@ -32,7 +32,7 @@ export function AccountForm({
     <div className="space-y-4">
       <div className="space-y-2">
         <Label htmlFor="account-name">帳戶名稱</Label>
-        <Input id="account-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="如：玉山銀行" />
+        <Input aria-label="account name" id="account-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="如：玉山銀行" />
       </div>
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-2">
@@ -63,11 +63,11 @@ export function AccountForm({
       </div>
       <div className="space-y-2">
         <Label htmlFor="account-balance">初始餘額</Label>
-        <Input id="account-balance" type="number" value={balance} onChange={(e) => setBalance(e.target.value)} />
+        <Input aria-label="account balance" id="account-balance" type="number" value={balance} onChange={(e) => setBalance(e.target.value)} />
       </div>
       <div className="space-y-2">
         <Label htmlFor="account-description">備註</Label>
-        <Textarea id="account-description" value={description} onChange={(e) => setDescription(e.target.value)} />
+        <Textarea aria-label="account description" id="account-description" value={description} onChange={(e) => setDescription(e.target.value)} />
       </div>
       <DialogFooter>
         <Button

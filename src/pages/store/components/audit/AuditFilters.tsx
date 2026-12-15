@@ -14,7 +14,7 @@ export function AuditFilters({ search, setSearch, entityFilter, setEntityFilter 
     <div className="flex gap-4 mb-4">
       <div className="relative flex-1">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
-        <Input
+        <Input aria-label="搜尋..."
           placeholder="搜尋..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}

@@ -47,7 +47,8 @@ export const useBrandPricingQueries = (selectedStore: string) => {
       const { data, error } = await (supabase
         .from('product_variants') as any)
         .select('*')
-        .order('sku');
+        .order('sku')
+        .range(0, 9999);
       if (error) throw error;
       return (data ?? []) as VariantLike[];
     },

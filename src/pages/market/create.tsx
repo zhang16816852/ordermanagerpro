@@ -337,7 +337,7 @@ export default function MarketCreatePage() {
             {/* Brand */}
             <div className="space-y-1.5">
               <Label htmlFor="brand" className="text-xs">品牌</Label>
-              <Input
+              <Input aria-label="brand"
                 id="brand"
                 value={brand}
                 onChange={(e) => setBrand(e.target.value)}
@@ -349,7 +349,7 @@ export default function MarketCreatePage() {
             {/* Model */}
             <div className="space-y-1.5">
               <Label htmlFor="model" className="text-xs">型號規格</Label>
-              <Input
+              <Input aria-label="model"
                 id="model"
                 value={model}
                 onChange={(e) => setModel(e.target.value)}
@@ -391,7 +391,7 @@ export default function MarketCreatePage() {
             {/* Title */}
             <div className="space-y-1.5">
               <Label htmlFor="title" className="text-xs">刊登商品標題</Label>
-              <Input
+              <Input aria-label="title"
                 id="title"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
@@ -422,7 +422,7 @@ export default function MarketCreatePage() {
               {!isPriceNegotiable && (
                 <div className="relative">
                   <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">NT$</span>
-                  <Input
+                  <Input aria-label="price"
                     id="price"
                     type="number"
                     value={price}
@@ -437,7 +437,7 @@ export default function MarketCreatePage() {
             {/* Description */}
             <div className="space-y-1.5">
               <Label htmlFor="desc" className="text-xs">商品詳情說明</Label>
-              <Textarea
+              <Textarea aria-label="desc"
                 id="desc"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}

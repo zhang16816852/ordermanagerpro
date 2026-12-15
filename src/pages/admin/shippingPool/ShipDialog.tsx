@@ -357,14 +357,14 @@ export function ShipDialog({
                               />
                             </TableCell>
                             <TableCell>
-                              <Input
+                              <Input aria-label="如：黑貓"
                                 value={parcel.tracking_company}
                                 placeholder="如：黑貓"
                                 onChange={(e) => onUpdateParcel(group.storeId, idx, { tracking_company: e.target.value })}
                               />
                             </TableCell>
                             <TableCell>
-                              <Input
+                              <Input aria-label="物流單號"
                                 value={parcel.tracking_number}
                                 placeholder="物流單號"
                                 onChange={(e) => onUpdateParcel(group.storeId, idx, { tracking_number: e.target.value })}

@@ -38,7 +38,7 @@ export function Toolbar({
             <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
                 {/* 搜尋框 */}
                 <div className="relative w-full md:w-64">
-                    <Input
+                    <Input aria-label="搜尋規格名稱..."
                         placeholder="搜尋規格名稱..."
                         value={searchQuery}
                         onChange={(e) => onSearchChange(e.target.value)}
@@ -77,7 +77,7 @@ export function Toolbar({
                         <FileJson className="h-3.5 w-3.5 mr-1.5 text-orange-500" /> 匯出 JSON
                     </Button>
                     <Label htmlFor="spec-import-json" className="cursor-pointer">
-                        <Input id="spec-import-json" type="file" accept=".json" className="hidden" onChange={onImportJSON} />
+                        <Input aria-label="spec import json" id="spec-import-json" type="file" accept=".json" className="hidden" onChange={onImportJSON} />
                         <div className="inline-flex items-center px-2 py-1 h-8 text-[11px] font-bold hover:bg-muted rounded-md transition-colors">
                             <Upload className="h-3.5 w-3.5 mr-1.5 text-orange-500" /> 匯入
                         </div>
@@ -90,7 +90,7 @@ export function Toolbar({
                         <FileSpreadsheet className="h-3.5 w-3.5 mr-1.5 text-green-600" /> 匯出 CSV
                     </Button>
                     <Label htmlFor="spec-import-csv" className="cursor-pointer">
-                        <Input id="spec-import-csv" type="file" accept=".csv" className="hidden" onChange={onImportCSV} />
+                        <Input aria-label="spec import csv" id="spec-import-csv" type="file" accept=".csv" className="hidden" onChange={onImportCSV} />
                         <div className="inline-flex items-center px-2 py-1 h-8 text-[11px] hover:bg-muted rounded-md transition-colors">
                             <Upload className="h-3.5 w-3.5 mr-1.5 text-green-600" /> 匯入
                         </div>

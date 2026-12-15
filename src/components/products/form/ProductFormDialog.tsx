@@ -346,7 +346,7 @@ export function ProductFormBody({ active, initialData, onSubmit, isLoading, onCl
                 <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
                     <Label htmlFor="unified-wholesale" className="text-sm">統一批發價</Label>
-                    <Input
+                    <Input aria-label="unified wholesale"
                       id="unified-wholesale"
                       type="number"
                       value={unifiedWholesale}
@@ -356,7 +356,7 @@ export function ProductFormBody({ active, initialData, onSubmit, isLoading, onCl
                   </div>
                   <div className="space-y-1.5">
                     <Label htmlFor="unified-retail" className="text-sm">統一零售價</Label>
-                    <Input
+                    <Input aria-label="unified retail"
                       id="unified-retail"
                       type="number"
                       value={unifiedRetail}

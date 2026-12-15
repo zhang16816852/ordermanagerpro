@@ -646,12 +646,14 @@ export default function AdminRepairOrderForm() {
         <DialogContent className="w-full max-w-5xl max-h-[95vh] sm:max-h-[90vh] overflow-y-auto p-0">
           <QuickCreatePrototype
             editingId={editingPartId}
-            onCreated={(partId) => {
+            onCreated={(result: any) => {
+               const partId = typeof result === 'string' ? result : result?.partId;
+               const partName = typeof result === 'string' ? '' : (result?.name || '');
               // 自動加入到當前 block
               if (activeCreateBlockKey) {
                 setBlocks(prev => prev.map(b => {
                   if (b.key !== activeCreateBlockKey) return b;
-                  return { ...b, items: [...b.items, { ...createEmptyBlockItem('part'), repair_part_id: partId, part_name: '', service_name: '' }] };
+                  return { ...b, items: [...b.items, { ...createEmptyBlockItem('part'), repair_part_id: partId, part_name: partName, service_name: partName }] };
                 }));
               }
               setPartDialogOpen(false);

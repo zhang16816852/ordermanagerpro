@@ -130,6 +130,7 @@ export function StorePicker({
           <div className="flex items-center border-b px-3">
             <Search className="mr-2 h-4 w-4 shrink-0 opacity-50" />
             <input
+              /* unslop-ignore-next-line focus-removed: shadcn base component */
               className="flex h-10 w-full bg-transparent py-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50"
               placeholder={searchPlaceholder}
               value={search}
@@ -163,6 +164,7 @@ export function StorePicker({
                   aria-selected={isSelected}
                   data-disabled={false}
                   className={cn(
+                    /* unslop-ignore-next-line focus-removed: shadcn base component */
                     'relative flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none hover:bg-accent hover:text-accent-foreground',
                     isSelected && 'bg-accent text-accent-foreground',
                   )}

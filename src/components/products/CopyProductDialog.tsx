@@ -480,7 +480,7 @@ export function CopyProductDialog({ open, onOpenChange, product, onCopied }: Cop
           <TabsContent value="basic" className="space-y-4 mt-4">
             <div className="space-y-2">
               <Label htmlFor="copy-name">產品名稱</Label>
-              <Input
+              <Input aria-label="copy name"
                 id="copy-name"
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
@@ -489,7 +489,7 @@ export function CopyProductDialog({ open, onOpenChange, product, onCopied }: Cop
             </div>
             <div className="space-y-2">
               <Label htmlFor="copy-name-prefix">名稱抬頭（前置）</Label>
-              <Input
+              <Input aria-label="copy name prefix"
                 id="copy-name-prefix"
                 value={namePrefix}
                 onChange={(e) => setNamePrefix(e.target.value)}
@@ -498,7 +498,7 @@ export function CopyProductDialog({ open, onOpenChange, product, onCopied }: Cop
             </div>
             <div className="space-y-2">
               <Label htmlFor="copy-sku">SKU 前綴</Label>
-              <Input
+              <Input aria-label="copy sku"
                 id="copy-sku"
                 value={skuPrefix}
                 onChange={(e) => setSkuPrefix(e.target.value)}

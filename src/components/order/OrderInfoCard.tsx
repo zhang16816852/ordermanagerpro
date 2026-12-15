@@ -367,7 +367,7 @@ export function OrderInfoCard({
 
           <div className="space-y-2">
             <Label>備註</Label>
-            <Textarea placeholder="輸入備註..." value={notes} onChange={(e) => onNotesChange(e.target.value)} rows={3} />
+            <Textarea aria-label="輸入備註..." placeholder="輸入備註..." value={notes} onChange={(e) => onNotesChange(e.target.value)} rows={3} />
           </div>
 
           {(isEditMode || orderType === 'sales') && (

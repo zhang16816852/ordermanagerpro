@@ -1,12 +1,106 @@
 export type RepairOrderStatus = 'pending' | 'diagnosing' | 'quoting' | 'awaiting_approval' | 'awaiting_parts' | 'repairing' | 'ready' | 'delivered' | 'cancelled';
 export type RepairItemType = 'service' | 'part';
 
-export interface RepairOrder { id: string; [key: string]: any; }
-export interface RepairOrderInsert { [key: string]: any; }
-export interface RepairOrderUpdate { [key: string]: any; }
-export interface RepairOrderItem { id: string; [key: string]: any; }
-export interface RepairOrderItemInsert { [key: string]: any; }
-export interface RepairOrderItemUpdate { [key: string]: any; }
+export interface RepairOrder {
+  id: string;
+  code?: string | null;
+  store_id?: string | null;
+  device_model_id?: string | null;
+  device_brand?: string | null;
+  customer_name?: string | null;
+  customer_phone?: string | null;
+  customer_email?: string | null;
+  customer_notes?: string | null;
+  status?: RepairOrderStatus;
+  assigned_to?: string | null;
+  source_store_id?: string | null;
+  order_date?: string | null;
+  payment_status?: 'unpaid' | 'paid' | string | null;
+  device_lock_type?: 'none' | 'numeric' | 'pattern' | string | null;
+  device_passcode?: string | null;
+  device_passcode_pattern?: string | null;
+  discount?: number | null;
+  total_cost?: number | null;
+  total_price?: number | null;
+  is_stock_deducted?: boolean | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+  delivered_at?: string | null;
+  [key: string]: any;
+}
+export interface RepairOrderInsert {
+  store_id?: string | null;
+  device_model_id?: string | null;
+  customer_name?: string | null;
+  customer_phone?: string | null;
+  customer_email?: string | null;
+  customer_notes?: string | null;
+  status?: RepairOrderStatus | string;
+  assigned_to?: string | null;
+  source_store_id?: string | null;
+  order_date?: string | null;
+  device_lock_type?: string | null;
+  device_passcode?: string | null;
+  device_passcode_pattern?: string | null;
+  [key: string]: any;
+}
+export interface RepairOrderUpdate {
+  status?: RepairOrderStatus | string;
+  assigned_to?: string | null;
+  customer_name?: string | null;
+  customer_phone?: string | null;
+  customer_email?: string | null;
+  customer_notes?: string | null;
+  device_lock_type?: string | null;
+  device_passcode?: string | null;
+  device_passcode_pattern?: string | null;
+  payment_status?: string | null;
+  [key: string]: any;
+}
+export interface RepairOrderItem {
+  id: string;
+  repair_order_id?: string | null;
+  item_type?: RepairItemType | string | null;
+  product_id?: string | null;
+  variant_id?: string | null;
+  repair_part_id?: string | null;
+  part_name?: string | null;
+  service_name?: string | null;
+  description?: string | null;
+  quantity?: number | null;
+  unit_cost?: number | null;
+  unit_price?: number | null;
+  purchase_order_item_id?: string | null;
+  is_stock_deducted?: boolean | null;
+  sort_order?: number | null;
+  [key: string]: any;
+}
+export interface RepairOrderItemInsert {
+  repair_order_id?: string | null;
+  item_type?: RepairItemType | string | null;
+  product_id?: string | null;
+  variant_id?: string | null;
+  repair_part_id?: string | null;
+  part_name?: string | null;
+  service_name?: string | null;
+  description?: string | null;
+  quantity?: number | null;
+  unit_cost?: number | null;
+  unit_price?: number | null;
+  purchase_order_item_id?: string | null;
+  [key: string]: any;
+}
+export interface RepairOrderItemUpdate {
+  item_type?: RepairItemType | string | null;
+  part_name?: string | null;
+  service_name?: string | null;
+  description?: string | null;
+  quantity?: number | null;
+  unit_cost?: number | null;
+  unit_price?: number | null;
+  purchase_order_item_id?: string | null;
+  [key: string]: any;
+}
 export interface RepairOrderStatusHistory { id: string; [key: string]: any; }
 export type RepairOrderSummary = Record<string, any>;
 
@@ -56,15 +150,15 @@ export const REPAIR_ORDER_WORKING_STATUSES: RepairOrderStatus[] = [
 
 export const REPAIR_ORDER_CLOSED_STATUSES: RepairOrderStatus[] = ['delivered', 'cancelled'];
 
-export function isRepairOrderAcceptable(status: string): boolean {
+export function isRepairOrderAcceptable(status: string | null | undefined): boolean {
   return status === 'pending';
 }
 
-export function isRepairOrderWorking(status: string): boolean {
+export function isRepairOrderWorking(status: string | null | undefined): boolean {
   return REPAIR_ORDER_WORKING_STATUSES.includes(status as RepairOrderStatus);
 }
 
-export function isRepairOrderClosed(status: string): boolean {
+export function isRepairOrderClosed(status: string | null | undefined): boolean {
   return REPAIR_ORDER_CLOSED_STATUSES.includes(status as RepairOrderStatus);
 }
 

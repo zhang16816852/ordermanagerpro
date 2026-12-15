@@ -43,7 +43,7 @@ export function StoreAssignmentTab({
       <div className="flex justify-end mb-4">
         <div className="relative w-64">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
+          <Input aria-label="搜尋業務姓名 / Email"
             placeholder="搜尋業務姓名 / Email"
             className="pl-10"
             value={assignSearch}

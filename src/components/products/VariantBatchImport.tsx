@@ -303,7 +303,7 @@ export function VariantBatchImport({ open, onOpenChange }: VariantBatchImportPro
                   支援 CSV 格式，第一列需為標題列
                 </p>
                 <Label htmlFor="variant-csv-upload" className="cursor-pointer">
-                  <Input
+                  <Input aria-label="variant csv upload"
                     id="variant-csv-upload"
                     type="file"
                     accept=".csv"

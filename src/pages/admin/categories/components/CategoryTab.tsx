@@ -239,7 +239,7 @@ export function CategoryTab({ repairPartOnly = false }: { repairPartOnly?: boole
                         匯出 CSV
                     </Button>
                     <Label htmlFor="category-import" className="cursor-pointer">
-                        <Input
+                        <Input aria-label="category import"
                             id="category-import" type="file" accept=".csv"
                             className="hidden" onChange={handleCategoryImportWithPreview}
                         />

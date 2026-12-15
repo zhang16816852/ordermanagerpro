@@ -43,7 +43,7 @@ export function IdentificationFields({ form }: IdentificationFieldsProps) {
                     <FormItem className="col-span-2">
                         <FormLabel>產品名稱</FormLabel>
                         <FormControl>
-                            <Input placeholder="例如：超輕量防水外套" {...field} value={field.value || ''} />
+                            <Input aria-label="例如：超輕量防水外套" placeholder="例如：超輕量防水外套" {...field} value={field.value || ''} />
                         </FormControl>
                         <FormMessage />
                     </FormItem>
@@ -58,7 +58,7 @@ export function IdentificationFields({ form }: IdentificationFieldsProps) {
                     <FormItem>
                         <FormLabel>產品代碼</FormLabel>
                         <FormControl>
-                            <Input placeholder="P-001" {...field} value={field.value || ''} />
+                            <Input aria-label="P-001" placeholder="P-001" {...field} value={field.value || ''} />
                         </FormControl>
                         <FormMessage />
                     </FormItem>
@@ -98,7 +98,7 @@ export function IdentificationFields({ form }: IdentificationFieldsProps) {
                     <FormItem>
                         <FormLabel>預設變體名稱抬頭</FormLabel>
                         <FormControl>
-                            <Input placeholder="例：CITYBOSS-（留空不加）" {...field} value={field.value || ''} />
+                            <Input aria-label="例：CITYBOSS-（留空不加）" placeholder="例：CITYBOSS-（留空不加）" {...field} value={field.value || ''} />
                         </FormControl>
                         <FormDescription>批次建立變體時，自動加在變體名稱最前。</FormDescription>
                         <FormMessage />
@@ -112,7 +112,7 @@ export function IdentificationFields({ form }: IdentificationFieldsProps) {
                     <FormItem>
                         <FormLabel>預設變體 SKU 抬頭</FormLabel>
                         <FormControl>
-                            <Input placeholder="例：CB-（留空用產品代碼）" {...field} value={field.value || ''} />
+                            <Input aria-label="例：CB-（留空用產品代碼）" placeholder="例：CB-（留空用產品代碼）" {...field} value={field.value || ''} />
                         </FormControl>
                         <FormDescription>批次建立變體時，自動加在 SKU 最前。</FormDescription>
                         <FormMessage />

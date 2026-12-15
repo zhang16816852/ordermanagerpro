@@ -561,7 +561,7 @@ export default function RepCommissionPage() {
             </div>
             <div className="relative w-full lg:w-56">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
+              <Input aria-label="搜尋單號"
                 placeholder="搜尋單號"
                 className="pl-10 h-9"
                 value={search}

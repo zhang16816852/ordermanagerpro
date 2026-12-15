@@ -114,7 +114,7 @@ export function BatchToolbar({ data, onBatchUpdate, allBrands, categories }: Bat
                 <PopoverContent className="w-[220px] p-3 space-y-2">
                     <div className="space-y-1">
                         <Label className="text-[10px]">增加 %</Label>
-                        <Input type="number" placeholder="例如 10" className="h-7 text-xs"
+                        <Input aria-label="例如 10" type="number" placeholder="例如 10" className="h-7 text-xs"
                                 onKeyDown={(e) => {
                                     if (e.key === 'Enter') {
                                         const pct = parseFloat((e.target as HTMLInputElement).value);

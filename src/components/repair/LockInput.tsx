@@ -56,7 +56,7 @@ export function LockInput({ lockType, onLockTypeChange, passcode, onPasscodeChan
           <Label>圖形鎖路徑</Label>
           <PatternLockView pattern={pattern} onPatternChange={onPatternChange} interactive className="mx-auto" />
           <div className="flex items-center gap-2">
-            <Input readOnly value={sequence.join('-')} placeholder="點選圖形鎖上的圓點，依順序設定" className="font-mono flex-1" />
+            <Input aria-label="點選圖形鎖上的圓點，依順序設定" readOnly value={sequence.join('-')} placeholder="點選圖形鎖上的圓點，依順序設定" className="font-mono flex-1" />
             <Button variant="outline" size="icon" onClick={() => onPatternChange('')} aria-label="清除圖形鎖">
               <Eraser className="h-4 w-4" />
             </Button>

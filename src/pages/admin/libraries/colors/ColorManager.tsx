@@ -141,7 +141,7 @@ export function ColorManager() {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div className="relative w-full sm:w-72">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground opacity-50" />
-          <Input 
+          <Input aria-label="搜尋顏色名稱或代碼..." 
             placeholder="搜尋顏色名稱或代碼..." 
             value={search}
             onChange={(e) => setSearch(e.target.value)}

@@ -2,7 +2,7 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Home, Monitor, Smartphone, Wand2 } from 'lucide-react';
 import { NotificationDropdown } from './NotificationDropdown';
-import { MobileSidebar } from './MobileSidebar';
+// MobileSidebar replaced by BottomNav (bottom navigation)
 import { useLayoutPreference, LAYOUT_LABELS } from '@/store/useLayoutPreference';
 import type { NavItem } from '@/config/navigation';
 import type { PageHeaderConfig } from './PageHeaderContext';
@@ -32,11 +32,6 @@ export function MobileHeader({ navItems, sidebarOpen, onSidebarOpenChange, pageH
 
   return (
     <header className="md:hidden sticky top-0 z-40 flex h-14 items-center gap-2 border-b bg-card px-4">
-      <MobileSidebar
-        navItems={navItems}
-        open={sidebarOpen}
-        onOpenChange={onSidebarOpenChange}
-      />
       {hasBack && (
         <Button variant="ghost" size="icon" onClick={handleBack} aria-label="返回" className="-ml-1 h-8 w-8 shrink-0">
           <ArrowLeft className="h-4 w-4" />

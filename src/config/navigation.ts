@@ -32,12 +32,14 @@ export interface NavItem {
   icon: React.ComponentType<{ className?: string }>;
   badge?: number;
   end?: boolean;
+  /** 是否為手機底部導航的主要入口（最多 4 個，其餘收進「更多」） */
+  primary?: boolean;
   /** 子導航（可展開/收合群組） */
   children?: NavItem[];
 }
 
 export const adminNavItems: NavItem[] = [
-  { title: '總覽', href: '/admin', icon: Home },
+  { title: '總覽', href: '/admin', icon: Home, primary: true },
   {
     title: '店鋪管理', href: '/admin/stores', icon: Store,
     children: [
@@ -83,10 +85,10 @@ export const adminNavItems: NavItem[] = [
   },
   { title: '首頁內容', href: '/admin/storefront', icon: Layout },
   { title: '連鎖客戶價格', href: '/admin/brand-pricing', icon: ShoppingCart },
-  { title: '所有訂單', href: '/admin/orders', icon: ClipboardList },
+  { title: '所有訂單', href: '/admin/orders', icon: ClipboardList, primary: true },
   { title: '建立新單據', href: '/admin/orders/checkout', icon: PlusCircle },
-  { title: '出貨池', href: '/admin/shipping-pool', icon: Truck },
-  { title: '銷售單', href: '/admin/sales-notes', icon: FileText },
+  { title: '出貨池', href: '/admin/shipping-pool', icon: Truck, primary: true },
+  { title: '銷售單', href: '/admin/sales-notes', icon: FileText, primary: true },
   {
     title: '採購管理', href: '/admin/purchase-orders', icon: Truck,
     children: [
@@ -128,9 +130,9 @@ export const adminNavItems: NavItem[] = [
 ];
 
 export const baseStoreNavItems: NavItem[] = [
-  { title: '儀表板', href: '/dashboard', icon: Home },
-  { title: '商品目錄', href: '/catalog', icon: PackageSearch },
-  { title: '我的訂單', href: '/orders', icon: ClipboardList },
+  { title: '儀表板', href: '/dashboard', icon: Home, primary: true },
+  { title: '商品目錄', href: '/catalog', icon: PackageSearch, primary: true },
+  { title: '我的訂單', href: '/orders', icon: ClipboardList, primary: true },
   { title: '維修管理', href: '/dashboard/repair-orders', icon: Wrench },
   { title: '媒合市場', href: '/market', icon: ShoppingBag },
   { title: '寄賣/銷貨', href: '/sales-notes', icon: Package },
@@ -140,18 +142,18 @@ export const baseStoreNavItems: NavItem[] = [
 
 // 業務（rep）導航：登入後進入 /admin，選單僅限與自己相關的功能
 export const repNavItems: NavItem[] = [
-  { title: '我的儀表板', href: '/admin', icon: Home },
-  { title: '所有訂單', href: '/admin/orders', icon: ClipboardList },
-  { title: '建立新單據', href: '/admin/orders/checkout', icon: PlusCircle },
-  { title: '銷售單', href: '/admin/sales-notes', icon: FileText },
+  { title: '我的儀表板', href: '/admin', icon: Home, primary: true },
+  { title: '所有訂單', href: '/admin/orders', icon: ClipboardList, primary: true },
+  { title: '建立新單據', href: '/admin/orders/checkout', icon: PlusCircle, primary: true },
+  { title: '銷售單', href: '/admin/sales-notes', icon: FileText, primary: true },
   { title: '我的分潤', href: '/admin/my-commission', icon: Wallet },
 ];
 
 // FixEngineer（維修人員）獨立工作台導航：不進 /admin 後台
 export const fixengineerNavItems: NavItem[] = [
-  { title: '維修工作檯', href: '/workshop', icon: Wrench, end: true },
-  { title: '新增維修單', href: '/workshop/new', icon: PlusCircle },
-  { title: '媒合市場', href: '/market', icon: ShoppingBag },
+  { title: '維修工作檯', href: '/workshop', icon: Wrench, end: true, primary: true },
+  { title: '新增維修單', href: '/workshop/new', icon: PlusCircle, primary: true },
+  { title: '媒合市場', href: '/market', icon: ShoppingBag, primary: true },
 ];
 
 export function buildStoreNavItems(totalCartItems: number): NavItem[] {
@@ -162,6 +164,7 @@ export function buildStoreNavItems(totalCartItems: number): NavItem[] {
       href: '/cart',
       icon: ShoppingCart,
       badge: totalCartItems > 0 ? totalCartItems : undefined,
+      primary: true,
     },
     ...baseStoreNavItems.slice(2),
   ];

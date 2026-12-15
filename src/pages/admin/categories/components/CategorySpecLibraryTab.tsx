@@ -168,7 +168,7 @@ export const CategorySpecLibraryTab = ({ specDefinitions, engine }: CategorySpec
         <div className="flex flex-col gap-1 p-4 flex-1 min-h-0 overflow-y-auto bg-slate-50/30">
             <div className="relative">
                 <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" aria-hidden="true" />
-                <Input
+                <Input aria-label="搜尋規格..."
                     placeholder="搜尋規格..."
                     className="pl-8 h-9 text-sm"
                     value={searchQuery}

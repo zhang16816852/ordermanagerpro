@@ -134,45 +134,45 @@ export default function StorefrontEditorPage() {
             <CardContent className="space-y-3">
               {b.type === "hero" && (
                 <>
-                  <Input placeholder="eyebrow" value={b.eyebrow ?? ""} onChange={(e) => updateField(i, "eyebrow", e.target.value)} />
-                  <Input placeholder="title" value={b.title ?? ""} onChange={(e) => updateField(i, "title", e.target.value)} />
-                  <Textarea placeholder="lead" value={b.lead ?? ""} onChange={(e) => updateField(i, "lead", e.target.value)} />
+                  <Input aria-label="eyebrow" placeholder="eyebrow" value={b.eyebrow ?? ""} onChange={(e) => updateField(i, "eyebrow", e.target.value)} />
+                  <Input aria-label="title" placeholder="title" value={b.title ?? ""} onChange={(e) => updateField(i, "title", e.target.value)} />
+                  <Textarea aria-label="lead" placeholder="lead" value={b.lead ?? ""} onChange={(e) => updateField(i, "lead", e.target.value)} />
                   <div className="flex gap-2">
-                    <Input placeholder="primaryCta.label" value={b.primaryCta?.label ?? ""} onChange={(e) => updateField(i, "primaryCta", e.target.value ? { label: e.target.value, href: b.primaryCta?.href ?? "#" } : null)} />
-                    <Input placeholder="primaryCta.href" value={b.primaryCta?.href ?? ""} onChange={(e) => updateField(i, "primaryCta", b.primaryCta ? { ...b.primaryCta, href: e.target.value } : null)} />
+                    <Input aria-label="primaryCta.label" placeholder="primaryCta.label" value={b.primaryCta?.label ?? ""} onChange={(e) => updateField(i, "primaryCta", e.target.value ? { label: e.target.value, href: b.primaryCta?.href ?? "#" } : null)} />
+                    <Input aria-label="primaryCta.href" placeholder="primaryCta.href" value={b.primaryCta?.href ?? ""} onChange={(e) => updateField(i, "primaryCta", b.primaryCta ? { ...b.primaryCta, href: e.target.value } : null)} />
                   </div>
                   <div className="flex gap-2">
-                    <Input placeholder="tone (paper/ink)" value={b.tone ?? "paper"} onChange={(e) => updateField(i, "tone", e.target.value)} />
-                    <Input placeholder="align (left/center)" value={b.align ?? "left"} onChange={(e) => updateField(i, "align", e.target.value)} />
+                    <Input aria-label="tone (paper/ink)" placeholder="tone (paper/ink)" value={b.tone ?? "paper"} onChange={(e) => updateField(i, "tone", e.target.value)} />
+                    <Input aria-label="align (left/center)" placeholder="align (left/center)" value={b.align ?? "left"} onChange={(e) => updateField(i, "align", e.target.value)} />
                   </div>
                 </>
               )}
               {(b.type === "categoryRail" || b.type === "featuredProducts") && (
                 <>
-                  <Input placeholder="anchor" value={b.anchor ?? ""} onChange={(e) => updateField(i, "anchor", e.target.value)} />
-                  <Input placeholder="eyebrow" value={b.eyebrow ?? ""} onChange={(e) => updateField(i, "eyebrow", e.target.value)} />
-                  <Input placeholder="title" value={b.title ?? ""} onChange={(e) => updateField(i, "title", e.target.value)} />
-                  <Input placeholder="lead" value={b.lead ?? ""} onChange={(e) => updateField(i, "lead", e.target.value)} />
+                  <Input aria-label="anchor" placeholder="anchor" value={b.anchor ?? ""} onChange={(e) => updateField(i, "anchor", e.target.value)} />
+                  <Input aria-label="eyebrow" placeholder="eyebrow" value={b.eyebrow ?? ""} onChange={(e) => updateField(i, "eyebrow", e.target.value)} />
+                  <Input aria-label="title" placeholder="title" value={b.title ?? ""} onChange={(e) => updateField(i, "title", e.target.value)} />
+                  <Input aria-label="lead" placeholder="lead" value={b.lead ?? ""} onChange={(e) => updateField(i, "lead", e.target.value)} />
                 </>
               )}
               {b.type === "featuredProducts" && (
                 <>
                   <div className="flex gap-2">
-                    <Input placeholder="source.categoryId" value={b.source?.categoryId ?? ""} onChange={(e) => updateField(i, "source", { ...(b.source ?? {}), kind: "category", categoryId: e.target.value })} />
-                    <Input placeholder="limit" type="number" value={b.limit ?? 8} onChange={(e) => updateField(i, "limit", Number(e.target.value) || 8)} />
-                    <Input placeholder="columns" type="number" value={b.columns ?? 4} onChange={(e) => updateField(i, "columns", Number(e.target.value) || 4)} />
+                    <Input aria-label="source.categoryId" placeholder="source.categoryId" value={b.source?.categoryId ?? ""} onChange={(e) => updateField(i, "source", { ...(b.source ?? {}), kind: "category", categoryId: e.target.value })} />
+                    <Input aria-label="limit" placeholder="limit" type="number" value={b.limit ?? 8} onChange={(e) => updateField(i, "limit", Number(e.target.value) || 8)} />
+                    <Input aria-label="columns" placeholder="columns" type="number" value={b.columns ?? 4} onChange={(e) => updateField(i, "columns", Number(e.target.value) || 4)} />
                   </div>
-                  <Input placeholder="layout (grid/rail)" value={b.layout ?? "grid"} onChange={(e) => updateField(i, "layout", e.target.value)} />
+                  <Input aria-label="layout (grid/rail)" placeholder="layout (grid/rail)" value={b.layout ?? "grid"} onChange={(e) => updateField(i, "layout", e.target.value)} />
                 </>
               )}
               {b.type === "categoryRail" && (
-                <Input placeholder="columns" type="number" value={b.columns ?? 4} onChange={(e) => updateField(i, "columns", Number(e.target.value) || 4)} />
+                <Input aria-label="columns" placeholder="columns" type="number" value={b.columns ?? 4} onChange={(e) => updateField(i, "columns", Number(e.target.value) || 4)} />
               )}
               {b.type === "statement" && (
                 <>
-                  <Input placeholder="anchor" value={b.anchor ?? ""} onChange={(e) => updateField(i, "anchor", e.target.value)} />
-                  <Textarea placeholder="text" value={b.text ?? ""} onChange={(e) => updateField(i, "text", e.target.value)} />
-                  <Input placeholder="attribution" value={b.attribution ?? ""} onChange={(e) => updateField(i, "attribution", e.target.value)} />
+                  <Input aria-label="anchor" placeholder="anchor" value={b.anchor ?? ""} onChange={(e) => updateField(i, "anchor", e.target.value)} />
+                  <Textarea aria-label="text" placeholder="text" value={b.text ?? ""} onChange={(e) => updateField(i, "text", e.target.value)} />
+                  <Input aria-label="attribution" placeholder="attribution" value={b.attribution ?? ""} onChange={(e) => updateField(i, "attribution", e.target.value)} />
                 </>
               )}
             </CardContent>

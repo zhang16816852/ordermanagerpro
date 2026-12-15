@@ -253,7 +253,7 @@ export function VariantModelMatrix({ productId }: VariantModelMatrixProps) {
                             </TabsTrigger>
                         </TabsList>
                         
-                        <TabsContent value="models" className="mt-0 outline-none">
+                        <TabsContent value="models" className="mt-0">
                             <VariantModelMatrixModelsTab 
                                 variants={variants}
                                 filteredModels={filteredModels}
@@ -263,7 +263,7 @@ export function VariantModelMatrix({ productId }: VariantModelMatrixProps) {
                             />
                         </TabsContent>
                         
-                        <TabsContent value="groups" className="mt-0 outline-none">
+                        <TabsContent value="groups" className="mt-0">
                             <VariantModelMatrixGroupsTab 
                                 variants={variants}
                                 filteredGroups={filteredGroups}

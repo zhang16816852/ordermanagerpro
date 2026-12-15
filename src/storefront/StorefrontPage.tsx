@@ -39,7 +39,7 @@ export default function StorefrontPage() {
   );
 
   return (
-    <main id="main" tabIndex={-1} className="outline-none">
+    <main id="main" tabIndex={-1}>
       {blocks.map((block: any, i: number) => (
         <div key={`${block.type}-${i}`} id={block.anchor} className={block.anchor ? "scroll-mt-16" : undefined}>
           <BlockRenderer block={block} />

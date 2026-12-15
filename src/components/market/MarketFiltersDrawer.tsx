@@ -157,7 +157,7 @@ export function MarketFiltersDrawer({ filters, onChange, activeCount }: MarketFi
             <div className="space-y-2">
               <Label className="text-xs text-muted-foreground uppercase tracking-wider">預算範圍 (NT$)</Label>
               <div className="flex items-center gap-2">
-                <input
+                <input aria-label="最低"
                   type="number"
                   placeholder="最低"
                   value={local.priceMin}
@@ -165,7 +165,7 @@ export function MarketFiltersDrawer({ filters, onChange, activeCount }: MarketFi
                   className="flex-1 rounded-lg border border-white/10 bg-muted/30 px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-primary"
                 />
                 <span className="text-muted-foreground text-sm">—</span>
-                <input
+                <input aria-label="最高"
                   type="number"
                   placeholder="最高"
                   value={local.priceMax}

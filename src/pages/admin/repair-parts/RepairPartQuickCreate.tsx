@@ -939,11 +939,11 @@ export default function QuickCreatePrototype({ onCreated, onSaved, editingId: ed
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label htmlFor="cost">預設成本</Label>
-                <Input id="cost" type="number" value={defaultCost} onChange={(e) => setDefaultCost(parseFloat(e.target.value) || 0)} className="h-9 text-sm text-right" />
+                <Input aria-label="cost" id="cost" type="number" value={defaultCost} onChange={(e) => setDefaultCost(parseFloat(e.target.value) || 0)} className="h-9 text-sm text-right" />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="price">預設售價</Label>
-                <Input id="price" type="number" value={defaultPrice} onChange={(e) => setDefaultPrice(parseFloat(e.target.value) || 0)} className="h-9 text-sm text-right" />
+                <Input aria-label="price" id="price" type="number" value={defaultPrice} onChange={(e) => setDefaultPrice(parseFloat(e.target.value) || 0)} className="h-9 text-sm text-right" />
               </div>
             </div>
           </div>
@@ -1130,7 +1130,7 @@ export default function QuickCreatePrototype({ onCreated, onSaved, editingId: ed
                     create_product: createProduct,
                     links: [],
                   }, {
-                    onSuccess: (result: any) => { onCreated?.(result?.partId); onSaved?.(); },
+                    onSuccess: (result: any) => { onCreated?.(result); onSaved?.(); },
                   });
                    }
                 }}

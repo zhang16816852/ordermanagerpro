@@ -38,7 +38,7 @@ export function RepsListTab({
         <CardTitle>業務帳號</CardTitle>
         <div className="relative w-64">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
+          <Input aria-label="搜尋姓名 / Email"
             placeholder="搜尋姓名 / Email"
             className="pl-10"
             value={repSearch}

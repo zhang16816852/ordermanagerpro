@@ -154,7 +154,7 @@ export function EntityBindingManager({ productId }: EntityBindingManagerProps) {
             <label className="text-sm font-medium">綁定其他產品</label>
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
+              <Input aria-label="搜尋產品名稱或代碼..."
                 placeholder="搜尋產品名稱或代碼..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}

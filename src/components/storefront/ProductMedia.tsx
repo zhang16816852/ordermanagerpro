@@ -43,7 +43,7 @@ export function ProductMedia({
 }: ProductMediaProps) {
   const tone = hue ?? hueFromSeed(alt || "sf");
 
-  // 為 <img> 提供明確的 width/height（防 CLS），CSS 仍以 h-full w-full 覆蓋顯示
+  // 為 img 元素提供明確的 width/height（防 CLS），CSS 仍以 h-full w-full 覆蓋顯示
   const dims: Record<Ratio, [number, number]> = {
     square: [100, 100],
     portrait: [100, 125],

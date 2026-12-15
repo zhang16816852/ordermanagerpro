@@ -137,7 +137,7 @@ export function RepairPartPickerDialog({
           <div className="mt-3 flex items-center gap-2">
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
+              <Input aria-label="搜尋零件名稱、型號、SKU 或標籤..."
                 placeholder="搜尋零件名稱、型號、SKU 或標籤..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}

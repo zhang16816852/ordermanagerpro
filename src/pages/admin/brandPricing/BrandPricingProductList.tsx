@@ -163,7 +163,7 @@ export const BrandPricingProductList = ({
                         </TableCell>
                         <TableCell className="text-right">
                           {(!hasVariants || isUnified) ? (
-                            <Input
+                            <Input aria-label="輸入批發價"
                               type="number"
                               placeholder="輸入批發價"
                               value={productEntry?.wholesalePrice || ''}
@@ -280,7 +280,7 @@ export const BrandPricingProductList = ({
                   </div>
                   <div className="flex items-center gap-2">
                     {(!hasVariants || isUnified) && (
-                      <Input
+                      <Input aria-label="連鎖批發價"
                         type="number"
                         placeholder="連鎖批發價"
                         value={productEntry?.wholesalePrice || ''}

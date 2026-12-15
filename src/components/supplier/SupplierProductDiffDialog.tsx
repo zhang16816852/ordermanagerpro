@@ -682,7 +682,7 @@ export function SupplierProductDiffDialog({
                   ))}
                 </select>
               )}
-              <Input
+              <Input aria-label="搜尋產品名/SKU..."
                 className="text-xs h-7 w-40"
                 placeholder="搜尋產品名/SKU..."
                 value={searchText}

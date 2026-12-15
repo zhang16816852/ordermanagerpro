@@ -133,7 +133,7 @@ export default function AdminProducts() {
                 </div>
                 <div className="relative w-full mt-3 md:hidden">
                     <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground opacity-50" />
-                    <Input
+                    <Input aria-label="在目前的篩選結果中搜尋..."
                         placeholder="在目前的篩選結果中搜尋..."
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
@@ -206,7 +206,7 @@ export default function AdminProducts() {
                                 </Sheet>
                                 <div className="relative w-full hidden md:block">
                                     <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground opacity-50" />
-                                    <Input
+                                    <Input aria-label="在目前的篩選結果中搜尋..."
                                         placeholder="在目前的篩選結果中搜尋..."
                                         value={search}
                                         onChange={(e) => setSearch(e.target.value)}

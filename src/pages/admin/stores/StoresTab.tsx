@@ -108,7 +108,7 @@ export function StoresTab({ c }: { c: StoresController }) {
       <div className="flex items-center justify-between">
         <div className="relative flex-1 max-w-sm">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
+          <Input aria-label="搜尋店鋪名稱或代碼..."
             placeholder="搜尋店鋪名稱或代碼..."
             value={c.storeSearch}
             onChange={(e) => c.onStoreSearchChange(e.target.value)}
@@ -131,20 +131,20 @@ export function StoresTab({ c }: { c: StoresController }) {
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
                   <Label htmlFor="name">店鋪名稱</Label>
-                  <Input id="name" name="name" defaultValue={c.editingStore?.name} required />
+                  <Input aria-label="name" id="name" name="name" defaultValue={c.editingStore?.name} required />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="code">店鋪代碼</Label>
-                  <Input id="code" name="code" defaultValue={c.editingStore?.code || ''} placeholder="例：TP001" />
+                  <Input aria-label="例：TP001" id="code" name="code" defaultValue={c.editingStore?.code || ''} placeholder="例：TP001" />
                 </div>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="brand">品牌</Label>
-                <Input id="brand" name="brand" defaultValue={(c.editingStore as any)?.brand || ''} placeholder="例：雷神快修" />
+                <Input aria-label="例：雷神快修" id="brand" name="brand" defaultValue={(c.editingStore as any)?.brand || ''} placeholder="例：雷神快修" />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="tax_id">統一編號</Label>
-                <Input id="tax_id" name="tax_id" defaultValue={(c.editingStore as any)?.tax_id || ''} placeholder="例：12345678" />
+                <Input aria-label="例：12345678" id="tax_id" name="tax_id" defaultValue={(c.editingStore as any)?.tax_id || ''} placeholder="例：12345678" />
               </div>
               <div className="space-y-2">
                 <Label>營業地址</Label>

@@ -464,7 +464,7 @@ const AcceptInvite = () => {
                   <Label htmlFor="fullName">姓名</Label>
                   <div className="relative">
                     <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                    <Input
+                    <Input aria-label="您的姓名"
                       id="fullName"
                       type="text"
                       placeholder="您的姓名"
@@ -480,7 +480,7 @@ const AcceptInvite = () => {
                   <Label htmlFor="password">設定密碼</Label>
                   <div className="relative">
                     <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                    <Input
+                    <Input aria-label="至少 6 個字元"
                       id="password"
                       type="password"
                       placeholder="至少 6 個字元"
@@ -496,7 +496,7 @@ const AcceptInvite = () => {
                   <Label htmlFor="confirmPassword">確認密碼</Label>
                   <div className="relative">
                     <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                    <Input
+                    <Input aria-label="再次輸入密碼"
                       id="confirmPassword"
                       type="password"
                       placeholder="再次輸入密碼"

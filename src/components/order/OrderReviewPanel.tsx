@@ -418,7 +418,7 @@ export default function OrderReviewPanel({
 
       <div className="space-y-2">
         <Label>備註</Label>
-        <Textarea
+        <Textarea aria-label="訂單備註..."
           placeholder="訂單備註..."
           value={notes}
           onChange={(e) => onNotesChange(e.target.value)}

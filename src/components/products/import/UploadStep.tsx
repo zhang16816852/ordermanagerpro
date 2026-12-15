@@ -20,7 +20,7 @@ export function UploadStep({ onFileUpload, onDownloadTemplate, onCancel }: Uploa
                     支援 .xlsx 與 .csv 格式。依照分類分頁編輯規格更直觀。
                 </p>
                 <Label htmlFor="unified-csv-upload" className="cursor-pointer">
-                    <Input
+                    <Input aria-label="unified csv upload"
                         id="unified-csv-upload"
                         type="file"
                         accept=".csv,.xlsx"

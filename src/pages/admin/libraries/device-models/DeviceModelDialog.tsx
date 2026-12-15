@@ -174,7 +174,7 @@ export function DeviceModelDialog({
           <div className="space-y-4 py-4">
             <div className="space-y-2">
               <Label>型號名稱 *</Label>
-              <Input
+              <Input aria-label="例如: iPhone 15 Pro"
                 placeholder="例如: iPhone 15 Pro"
                 value={editingData?.name || ''}
                 onChange={(e) => setEditingData(prev => ({ ...prev!, name: e.target.value }))}
@@ -210,7 +210,7 @@ export function DeviceModelDialog({
 
               <div className="space-y-2">
                 <Label>設備類型</Label>
-                <Input
+                <Input aria-label="如: 手機、平板"
                   placeholder="如: 手機、平板"
                   value={editingData?.device_type || ''}
                   onChange={(e) => setEditingData(prev => ({ ...prev!, device_type: e.target.value }))}
@@ -222,7 +222,7 @@ export function DeviceModelDialog({
               <div className="space-y-2">
                 <Label>設備系列</Label>
                 <div className="relative">
-                  <Input
+                  <Input aria-label="如: Galaxy S"
                     list="seriesSuggestions"
                     placeholder="如: Galaxy S"
                     value={editingData?.device_series || ''}
@@ -248,7 +248,7 @@ export function DeviceModelDialog({
 
             <div className="space-y-2">
               <Label>設備備註</Label>
-              <Input
+              <Input aria-label="任何此設備的特殊備註"
                 placeholder="任何此設備的特殊備註"
                 value={editingData?.device_remarks || ''}
                 onChange={(e) => setEditingData(prev => ({ ...prev!, device_remarks: e.target.value }))}
@@ -270,7 +270,7 @@ export function DeviceModelDialog({
                     />
                   </div>
                 ))}
-                <input
+                <input aria-label="輸入別名後按 Enter..."
                   className="flex-1 bg-transparent border-none outline-none text-sm min-w-[120px] focus-visible:ring-2 focus-visible:ring-ring rounded"
                   placeholder="輸入別名後按 Enter..."
                   onKeyDown={(e) => {
@@ -294,7 +294,7 @@ export function DeviceModelDialog({
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label>螢幕 / 規格尺寸</Label>
-                <Input
+                <Input aria-label="如: 6.1吋"
                   placeholder="如: 6.1吋"
                   value={editingData?.screen_size || ''}
                   onChange={(e) => setEditingData(prev => ({ ...prev!, screen_size: e.target.value }))}
@@ -361,7 +361,7 @@ export function DeviceModelDialog({
             </DialogDescription>
           </DialogHeader>
           <div className="py-4">
-            <Input
+            <Input aria-label="如: Apple, Samsung..."
               placeholder="如: Apple, Samsung..."
               value={newBrandName}
               onChange={e => setNewBrandName(e.target.value)}

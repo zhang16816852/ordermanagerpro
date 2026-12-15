@@ -15,6 +15,7 @@ import {
 import { DesktopSidebar } from './DesktopSidebar';
 import { DesktopHeader } from './DesktopHeader';
 import { MobileHeader } from './MobileHeader';
+import { BottomNav } from './BottomNav';
 import { PageHeaderProvider, usePageHeader } from './PageHeaderContext';
 
 interface AppLayoutProps {
@@ -103,8 +104,8 @@ function AppLayoutContent({ children }: AppLayoutProps) {
 
       <MobileHeader
         navItems={navItems}
-        sidebarOpen={sidebarOpen}
-        onSidebarOpenChange={setSidebarOpen}
+        sidebarOpen={false}
+        onSidebarOpenChange={() => {}}
         pageHeader={pageHeader}
       />
 
@@ -118,7 +119,7 @@ function AppLayoutContent({ children }: AppLayoutProps) {
         id="main-content"
         tabIndex={-1}
         className={cn(
-          'md:pt-14 min-w-0 transition-[padding] duration-200',
+          'md:pt-14 min-w-0 transition-[padding] duration-200 pb-16 md:pb-0',
           isExpanded ? 'md:pl-64' : 'md:pl-16'
         )}
       >
@@ -126,6 +127,8 @@ function AppLayoutContent({ children }: AppLayoutProps) {
           {children}
         </div>
       </main>
+
+      <BottomNav navItems={navItems} />
     </div>
   );
 }

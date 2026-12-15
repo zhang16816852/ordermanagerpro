@@ -8,6 +8,19 @@
         "mcp"
       ],
       "enabled": true
+    },
+    "playwright": {
+      "type": "local",
+      "command": [
+        "npx",
+        "-y",
+        "@playwright/mcp@latest",
+        "--extension"
+      ],
+      "environment": {
+        "PLAYWRIGHT_MCP_EXTENSION_TOKEN": "hhnjWX5oIeXikc_kGbk7-3DZgJmM2Qf3xCzdLrj1s8M"
+      },
+      "enabled": true
     }
   }
 }

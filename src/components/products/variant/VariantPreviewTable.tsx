@@ -56,7 +56,7 @@ export function VariantPreviewTable({
                 />
               </td>
               <td className="px-3 py-2">
-                <Input
+                <Input aria-label="掃描或輸入條碼"
                   placeholder="掃描或輸入條碼"
                   value={variant.barcode}
                   onChange={(e) => onUpdate(index, 'barcode', e.target.value)}

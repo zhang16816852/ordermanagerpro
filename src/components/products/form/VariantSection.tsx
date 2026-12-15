@@ -541,7 +541,7 @@ export function VariantSection({ product }: { product: any }) {
                         </SelectContent>
                       </Select>
                     ) : (
-                      <Input
+                      <Input aria-label="輸入新值"
                         type={opt?.type === 'number' ? 'number' : 'text'}
                         step={opt?.type === 'number' ? '0.01' : undefined}
                         placeholder="輸入新值"
@@ -617,7 +617,7 @@ export function VariantSection({ product }: { product: any }) {
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1">
                 <Label>尋找文字</Label>
-                <Input
+                <Input aria-label="輸入要取代的文字..."
                   placeholder="輸入要取代的文字..."
                   value={replaceFind}
                   onChange={e => setReplaceFind(e.target.value)}
@@ -625,7 +625,7 @@ export function VariantSection({ product }: { product: any }) {
               </div>
               <div className="space-y-1">
                 <Label>取代為</Label>
-                <Input
+                <Input aria-label="輸入新文字..."
                   placeholder="輸入新文字..."
                   value={replaceWith}
                   onChange={e => setReplaceWith(e.target.value)}

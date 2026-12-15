@@ -65,7 +65,7 @@ export function VariantBatchCreator({ open, onOpenChange, product, onSuccess }: 
           {/* Barcode List */}
           <div className="space-y-2">
             <Label htmlFor="barcodeList">條碼列表（選填）</Label>
-            <Textarea
+            <Textarea aria-label="依生成順序貼上條碼，每行一個。&#10;例如產生 6 個變體就貼 6 行，第 n 行對應第 n 個變體"
               id="barcodeList"
               placeholder="依生成順序貼上條碼，每行一個。&#10;例如產生 6 個變體就貼 6 行，第 n 行對應第 n 個變體"
               value={ctl.barcodeList}
@@ -78,7 +78,7 @@ export function VariantBatchCreator({ open, onOpenChange, product, onSuccess }: 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="namePrefix">名稱抬頭（前置）</Label>
-              <Input
+              <Input aria-label="namePrefix"
                 id="namePrefix"
                 value={ctl.namePrefix}
                 onChange={(e) => ctl.setNamePrefix(e.target.value)}
@@ -87,7 +87,7 @@ export function VariantBatchCreator({ open, onOpenChange, product, onSuccess }: 
             </div>
             <div className="space-y-2">
               <Label htmlFor="skuPrefix">SKU 抬頭（前置）</Label>
-              <Input
+              <Input aria-label="skuPrefix"
                 id="skuPrefix"
                 value={ctl.skuPrefix}
                 onChange={(e) => ctl.setSkuPrefix(e.target.value)}
@@ -105,7 +105,7 @@ export function VariantBatchCreator({ open, onOpenChange, product, onSuccess }: 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="defaultWholesale">預設批發價</Label>
-              <Input
+              <Input aria-label="defaultWholesale"
                 id="defaultWholesale"
                 type="number"
                 step="0.01"
@@ -117,7 +117,7 @@ export function VariantBatchCreator({ open, onOpenChange, product, onSuccess }: 
             </div>
             <div className="space-y-2">
               <Label htmlFor="defaultRetail">預設零售價</Label>
-              <Input
+              <Input aria-label="defaultRetail"
                 id="defaultRetail"
                 type="number"
                 step="0.01"

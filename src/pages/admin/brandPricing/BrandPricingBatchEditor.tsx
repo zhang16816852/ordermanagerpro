@@ -30,7 +30,7 @@ export const BrandPricingBatchEditor = ({
         <div className="flex flex-wrap gap-4">
           <div className="flex items-center gap-2">
             <span className="text-sm text-muted-foreground">批發價：</span>
-            <Input
+            <Input aria-label="批發價"
               type="number"
               placeholder="批發價"
               className="w-32"

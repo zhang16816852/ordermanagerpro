@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useProductCache } from '@/hooks/useProductCache';
 import { BrandPricingHeader } from './brandPricing/BrandPricingHeader';
@@ -23,8 +23,18 @@ export default function AdminStorePricing() {
   const [filtersOpen, setFiltersOpen] = useState(true);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
-  const { stores, storesLoading, existingPrices, allVariants, variantsLoading } =
+  const { stores, storesLoading, existingPrices, variantsLoading } =
     useBrandPricingQueries(selectedStore);
+
+  const allVariants = useMemo(() => {
+    const out: any[] = [];
+    (products || []).forEach((p: any) => {
+      (p.variants || []).forEach((v: any) => {
+        out.push({ ...v, product_id: p.id, status: v.status ?? 'active' });
+      });
+    });
+    return out;
+  }, [products]);
 
   const {
     selectedProducts,
@@ -61,15 +71,17 @@ export default function AdminStorePricing() {
     allVariants,
   });
 
-  // 搜尋詞命中變體名稱時，自動展開對應產品
+  // 搜尋詞命中產品名稱/代碼或變體時，自動展開對應產品
   useEffect(() => {
     if (searchTerms.length === 0) return;
     const matchedIds = products
-      .filter((p) =>
-        allVariants.some(
+      .filter((p) => {
+        const productHay = `${p.name ?? ''} ${p.code ?? ''}`.toLowerCase();
+        if (searchTerms.every((t) => productHay.includes(t))) return true;
+        return allVariants.some(
           (v) => v.product_id === p.id && v.status === 'active' && variantMatchesSearch(v),
-        ),
-      )
+        );
+      })
       .map((p) => p.id);
     if (matchedIds.length === 0) return;
     setExpandedProducts((prev) => {

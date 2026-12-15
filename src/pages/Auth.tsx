@@ -239,7 +239,7 @@ export default function Auth() {
 
                     <div className="relative">
                       <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                      <Input
+                      <Input aria-label="your@email.com"
                         id="login-email"
                         type="email"
                         placeholder="your@email.com"
@@ -290,7 +290,7 @@ export default function Auth() {
                     <Label htmlFor="login-password">密碼</Label>
                     <div className="relative">
                       <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                      <Input
+                      <Input aria-label="••••••••"
                         id="login-password"
                         type="password"
                         placeholder="••••••••"
@@ -315,7 +315,7 @@ export default function Auth() {
                     <Label htmlFor="signup-name">姓名</Label>
                     <div className="relative">
                       <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                      <Input
+                      <Input aria-label="您的姓名"
                         id="signup-name"
                         type="text"
                         placeholder="您的姓名"
@@ -331,7 +331,7 @@ export default function Auth() {
                     <Label htmlFor="signup-email">電子信箱</Label>
                     <div className="relative">
                       <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                      <Input
+                      <Input aria-label="your@email.com"
                         id="signup-email"
                         type="email"
                         placeholder="your@email.com"
@@ -347,7 +347,7 @@ export default function Auth() {
                     <Label htmlFor="signup-password">密碼</Label>
                     <div className="relative">
                       <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                      <Input
+                      <Input aria-label="至少 6 個字元"
                         id="signup-password"
                         type="password"
                         placeholder="至少 6 個字元"
@@ -363,7 +363,7 @@ export default function Auth() {
                     <Label htmlFor="confirm-password">確認密碼</Label>
                     <div className="relative">
                       <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                      <Input
+                      <Input aria-label="再次輸入密碼"
                         id="confirm-password"
                         type="password"
                         placeholder="再次輸入密碼"

@@ -41,7 +41,7 @@ export function RepairPartPicker({
             product_id: null,
             variant_id: null,
             part_name: nextName,
-            unit_cost: value?.unit_cost || 0,
+            unit_cost: 0,
           });
         }}
         placeholder={isFromCatalog ? '零件名稱' : '零件名稱（可直接輸入自訂材料）'}

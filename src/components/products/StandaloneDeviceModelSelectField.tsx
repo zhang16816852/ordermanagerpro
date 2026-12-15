@@ -255,7 +255,7 @@ export function StandaloneDeviceModelSelectField({
                                 <div className="border-t p-2">
                                     {showAddModel ? (
                                         <div className="flex gap-1">
-                                            <Input
+                                            <Input aria-label="輸入型號名稱..."
                                                 placeholder="輸入型號名稱..."
                                                 value={newModelName}
                                                 onChange={(e) => setNewModelName(e.target.value)}
@@ -314,7 +314,7 @@ export function StandaloneDeviceModelSelectField({
                                 <div className="border-t p-2">
                                     {showAddGroup ? (
                                         <div className="flex gap-1">
-                                            <Input
+                                            <Input aria-label="輸入群組名稱..."
                                                 placeholder="輸入群組名稱..."
                                                 value={newGroupName}
                                                 onChange={(e) => setNewGroupName(e.target.value)}

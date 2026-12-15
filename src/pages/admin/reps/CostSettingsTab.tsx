@@ -153,7 +153,7 @@ export function CostSettingsTab({
           </Select>
           <div className="relative w-56">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
+            <Input aria-label="搜尋產品"
               placeholder="搜尋產品"
               className="pl-10"
               value={costSearch}
@@ -443,7 +443,7 @@ export function CostSettingsTab({
             />
           </div>
           <div className="flex items-center space-x-2">
-            <input
+            <input aria-label="overwrite"
               type="checkbox"
               id="overwrite"
               checked={quickSetOverwrite}

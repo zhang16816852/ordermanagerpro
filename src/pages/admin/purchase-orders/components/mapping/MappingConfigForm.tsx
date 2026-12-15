@@ -63,19 +63,19 @@ export function MappingConfigForm({ initialConfig, onSave, isLoading }: MappingC
         </div>
         <div className="space-y-2">
           <Label>廠商產品代號 *</Label>
-          <Input {...register('vendor_product_id')} required placeholder="例如：產品編號" />
+          <Input aria-label="例如：產品編號" {...register('vendor_product_id')} required placeholder="例如：產品編號" />
         </div>
         <div className="space-y-2">
           <Label>廠商產品名稱</Label>
-          <Input {...register('vendor_product_name')} placeholder="例如：品名" />
+          <Input aria-label="例如：品名" {...register('vendor_product_name')} placeholder="例如：品名" />
         </div>
         <div className="space-y-2">
           <Label>數量</Label>
-          <Input {...register('quantity')} placeholder="例如：本期進貨" />
+          <Input aria-label="例如：本期進貨" {...register('quantity')} placeholder="例如：本期進貨" />
         </div>
         <div className="space-y-2">
           <Label>進貨價</Label>
-          <Input {...register('unit_cost')} placeholder="例如：進貨價" />
+          <Input aria-label="例如：進貨價" {...register('unit_cost')} placeholder="例如：進貨價" />
         </div>
       </div>
       

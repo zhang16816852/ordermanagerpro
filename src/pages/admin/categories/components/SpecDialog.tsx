@@ -378,7 +378,7 @@ export function SpecDialog({
                                 <div className="p-1 border rounded bg-slate-50 max-h-56 overflow-y-auto space-y-1">
                                     <div className="relative">
                                         <Search className="absolute left-2 top-2 h-3 w-3 text-slate-400" />
-                                        <Input
+                                        <Input aria-label="搜尋規格..."
                                             className="h-7 pl-6 text-[11px] mb-1"
                                             placeholder="搜尋規格..."
                                             value={targetSearch}

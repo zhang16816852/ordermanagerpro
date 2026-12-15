@@ -1132,7 +1132,7 @@ export function PurchaseOrderDetailDialog({
         </AlertDialogContent>
       </AlertDialog>
 
-      <Dialog open={!!allocTarget} onOpenChange={(open) => { if (!open) setAllocTarget(null); }}>
+      <Dialog open={!!allocTarget} onOpenChange={(open) => { if (!open) { setAllocTarget(null); setAllocQtys({}); } }}>
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>重新分配來源訂單份額</DialogTitle>
@@ -1147,22 +1147,29 @@ export function PurchaseOrderDetailDialog({
                 <Input
                   type="number"
                   min={0}
+                  max={allocTarget?.newQuantity}
                   className="h-7 w-20 text-right"
                   value={allocQtys[oid] ?? 0}
                   onChange={(e) => {
                     const v = parseInt(e.target.value, 10);
-                    setAllocQtys((q) => ({ ...q, [oid]: Number.isNaN(v) ? 0 : Math.max(0, v) }));
+                    const cap = allocTarget?.newQuantity ?? Infinity; setAllocQtys((q) => ({ ...q, [oid]: Number.isNaN(v) ? 0 : Math.max(0, Math.min(cap, v)) }));
                   }}
                 />
               </div>
             ))}
-            <div className="text-xs text-muted-foreground text-right">
-              已分配：{Object.values(allocQtys).reduce((s, v) => s + (v || 0), 0)} / {allocTarget?.newQuantity}
-            </div>
+            {(() => {
+              const totalAlloc = Object.values(allocQtys).reduce((s, v) => s + (v || 0), 0);
+              const over = totalAlloc > (allocTarget?.newQuantity ?? 0);
+              return (
+                <div className={`text-xs text-right ${over ? 'text-destructive' : 'text-muted-foreground'}`}>
+                  已分配：{totalAlloc} / {allocTarget?.newQuantity}{over ? '（超過採購數量）' : ''}
+                </div>
+              );
+            })()}
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="outline" size="sm" onClick={() => setAllocTarget(null)}>取消</Button>
-            <Button size="sm" onClick={handleConfirmAlloc}>確認</Button>
+            <Button size="sm" onClick={handleConfirmAlloc} disabled={Object.values(allocQtys).reduce((s, v) => s + (v || 0), 0) > (allocTarget?.newQuantity ?? 0)}>確認</Button>
           </div>
         </DialogContent>
       </Dialog>

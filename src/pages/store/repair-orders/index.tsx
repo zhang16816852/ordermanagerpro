@@ -114,7 +114,7 @@ export default function StoreRepairOrders() {
       header: '日期',
       accessorKey: 'created_at',
       cell: ({ row }) => (
-        <span className="text-xs text-muted-foreground">{formatDate(row.original.created_at)}</span>
+        <span className="text-xs text-muted-foreground">{formatDate(row.original.created_at ?? null)}</span>
       ),
     },
     {
@@ -157,7 +157,7 @@ export default function StoreRepairOrders() {
       <div className="flex flex-col md:flex-row items-start gap-4 p-4 bg-muted/20 border rounded-xl">
         <div className="relative w-full md:w-64">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground opacity-50" aria-hidden="true" />
-          <Input
+          <Input aria-label="搜尋..."
             placeholder="搜尋..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}

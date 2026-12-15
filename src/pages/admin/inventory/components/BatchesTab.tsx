@@ -69,7 +69,7 @@ export default function BatchesTab() {
                 <CardTitle className="text-base">批次 / 序號追蹤</CardTitle>
                 <div className="relative w-72">
                     <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground opacity-50" />
-                    <Input
+                    <Input aria-label="搜尋商品、SKU、序號或批號..."
                         placeholder="搜尋商品、SKU、序號或批號..."
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}

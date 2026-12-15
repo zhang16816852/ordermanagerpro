@@ -176,7 +176,7 @@ export default function CategoryEditor() {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 shrink-0">
                         <div className="space-y-2">
                             <Label htmlFor="name">分類名稱</Label>
-                            <Input
+                            <Input aria-label="name"
                                 id="name"
                                 value={name}
                                 onChange={(e) => setName(e.target.value)}

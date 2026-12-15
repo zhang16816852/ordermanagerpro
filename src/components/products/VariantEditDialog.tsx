@@ -523,7 +523,7 @@ export function VariantEditDialog({
                             <div className="grid gap-4 sm:grid-cols-2">
                                 <div className="space-y-2">
                                     <Label htmlFor="ved-namePrefix">名稱抬頭（前置）</Label>
-                                    <Input
+                                    <Input aria-label="ved namePrefix"
                                         id="ved-namePrefix"
                                         value={namePrefix}
                                         onChange={e => setNamePrefix(e.target.value)}
@@ -532,7 +532,7 @@ export function VariantEditDialog({
                                 </div>
                                 <div className="space-y-2">
                                     <Label htmlFor="ved-skuPrefix">SKU 抬頭（前置）</Label>
-                                    <Input
+                                    <Input aria-label="ved skuPrefix"
                                         id="ved-skuPrefix"
                                         value={skuPrefix}
                                         onChange={e => setSkuPrefix(e.target.value)}

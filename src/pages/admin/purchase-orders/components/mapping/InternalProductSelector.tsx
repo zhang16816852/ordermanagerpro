@@ -48,7 +48,7 @@ export function InternalProductSelector({ onSelect, onClose }: InternalProductSe
 
   return (
     <div className="space-y-4">
-      <Input
+      <Input aria-label="搜尋內部產品名稱..."
         placeholder="搜尋內部產品名稱..."
         value={searchTerm}
         onChange={(e) => setSearchTerm(e.target.value)}

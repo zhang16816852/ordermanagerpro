@@ -30,7 +30,7 @@ export function CategoryForm({
     <div className="space-y-4">
       <div className="space-y-2">
         <Label htmlFor="category-name">類型名稱</Label>
-        <Input id="category-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="如：運費" />
+        <Input aria-label="category name" id="category-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="如：運費" />
       </div>
       <div className="space-y-2">
         <Label htmlFor="category-type">分類類型</Label>

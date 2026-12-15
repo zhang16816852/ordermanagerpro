@@ -22,7 +22,7 @@ export function UsersTab({ c }: { c: StoresController }) {
         <div className="flex items-center gap-3 flex-1 flex-wrap">
           <div className="relative flex-1 min-w-[200px] max-w-sm">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
+            <Input aria-label="搜尋用戶（Email、姓名、電話）..."
               placeholder="搜尋用戶（Email、姓名、電話）..."
               value={c.userSearch}
               onChange={(e) => c.onUserSearchChange(e.target.value)}

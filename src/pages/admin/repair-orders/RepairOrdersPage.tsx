@@ -187,9 +187,9 @@ export default function AdminRepairOrders() {
       id: 'order_date',
       cell: ({ row }) => (
         <div className="flex flex-col">
-          <span className="text-xs">{formatDate(row.original.order_date || row.original.created_at)}</span>
+          <span className="text-xs">{formatDate(row.original.order_date ?? row.original.created_at ?? null)}</span>
           {row.original.order_date && (
-            <span className="text-[10px] text-muted-foreground">建立 {formatDate(row.original.created_at)}</span>
+            <span className="text-[10px] text-muted-foreground">建立 {formatDate(row.original.created_at ?? null)}</span>
           )}
         </div>
       ),
@@ -286,7 +286,7 @@ export default function AdminRepairOrders() {
       <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 p-4 bg-muted/20 border rounded-xl">
         <div className="relative w-full md:w-80">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground opacity-50" aria-hidden="true" />
-          <Input
+          <Input aria-label="搜尋客戶、單號、IMEI..."
             placeholder="搜尋客戶、單號、IMEI..."
             value={search}
             onChange={(e) => {

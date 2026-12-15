@@ -61,7 +61,7 @@ export function QuantityCell({ row, updateInventory }: { row: any; updateInvento
                         </div>
                         <div className="space-y-1.5">
                             <Label htmlFor="adjust-reason" className="text-xs text-muted-foreground">調整原因</Label>
-                            <select
+                            <select aria-label="adjust reason"
                                 id="adjust-reason"
                                 defaultValue=""
                                 onChange={(e) => {
@@ -82,7 +82,7 @@ export function QuantityCell({ row, updateInventory }: { row: any; updateInvento
                         </div>
                         <div className="space-y-1.5">
                             <Label htmlFor="adjust-note" className="text-xs text-muted-foreground">補充說明（選填）</Label>
-                            <Input
+                            <Input aria-label="adjust note"
                                 id="adjust-note"
                                 value={adjustNote}
                                 onChange={(e) => setAdjustNote(e.target.value)}
