@@ -18,6 +18,7 @@ export interface QuickCreateRepairPartInput {
   spec_values: Record<string, string[]>;
   create_product: boolean;
   links: { product_id: string; variant_id: string | null; spec_label: string | null; is_default: boolean }[];
+  variants?: { name?: string; sku?: string; wholesale_price?: number; retail_price?: number; spec_label?: string | null; is_default?: boolean; sort_order?: number }[] | null;
 }
 
 export function useQuickCreateRepairPart() {
@@ -46,6 +47,7 @@ export function useQuickCreateRepairPart() {
         p_spec_values: Object.keys(specValuesJson).length > 0 ? specValuesJson : null,
         p_create_product: input.create_product,
         p_links: input.links && input.links.length > 0 ? input.links : null,
+        p_variants: input.variants && input.variants.length > 0 ? input.variants : null,
       });
       if (error) throw error;
       const result = data as { ok?: boolean; reason?: string; partId?: string; productId?: string | null; variantId?: string | null; name?: string } | null;

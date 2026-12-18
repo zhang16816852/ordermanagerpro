@@ -258,12 +258,55 @@ export default function StoreRepairOrderForm() {
     const createdIds: string[] = [];
     for (const block of blocks) {
       const totals = calcBlockTotals(block);
-      const payload = buildPayload(block, totals);
+      const payload = buildPayload(block, totals) as any;
       try {
-        const order = await insertOrder(payload);
-        await saveItems(order.id, block, []);
-        await saveChecklists(order.id, block);
-        createdIds.push(order.id);
+        const items = block.items.map((it, idx) => ({
+          item_type: it.item_type,
+          service_name: it.item_type === 'service' ? it.service_name || null : null,
+          part_name: it.item_type === 'part' ? it.part_name || null : null,
+          repair_part_id: it.item_type === 'part' ? it.repair_part_id || null : null,
+          product_id: it.item_type === 'part' ? it.product_id || null : null,
+          variant_id: it.item_type === 'part' ? it.variant_id || null : null,
+          quantity: it.quantity,
+          unit_cost: it.unit_cost,
+          unit_price: it.unit_price,
+          description: it.description || null,
+          sort_order: idx,
+          purchase_order_item_id: it.purchase_order_item_id || null,
+          is_stock_deducted: false,
+        }));
+        const checklists = [
+          ...block.appearanceChecklist.map((c, i) => ({ category: 'appearance', item_name: c.item_name, is_checked: c.is_checked, note: c.note || null, sort_order: i })),
+          ...block.functionalChecklist.map((c, i) => ({ category: 'functional', item_name: c.item_name, is_checked: c.is_checked, note: c.note || null, sort_order: i })),
+        ];
+        const { data: rpcResult, error: rpcError } = await (supabase as any).rpc('create_repair_order_with_items', {
+          p_store_id: payload.store_id || storeId || null,
+          p_customer_name: payload.customer_name || null,
+          p_customer_phone: payload.customer_phone || null,
+          p_customer_email: payload.customer_email || null,
+          p_customer_notes: payload.customer_notes || null,
+          p_status: payload.status || 'pending',
+          p_assigned_to: payload.assigned_to || null,
+          p_source_store_id: payload.source_store_id || null,
+          p_order_date: payload.order_date || null,
+          p_device_model_id: payload.device_model_id || null,
+          p_device_lock_type: payload.device_lock_type || 'none',
+          p_device_passcode: payload.device_passcode || null,
+          p_device_passcode_pattern: payload.device_passcode_pattern || null,
+          p_discount: payload.discount || 0,
+          p_items: items,
+          p_checklists: checklists,
+          p_created_by: (await supabase.auth.getUser()).data.user?.id || null,
+        });
+        if (rpcError) throw rpcError;
+        const result = rpcResult as { ok?: boolean; reason?: string; id?: string } | null;
+        if (result && result.ok === false) throw new Error(result.reason || '建立失敗');
+        if (result?.id) {
+          createdIds.push(result.id);
+          for (const c of checklists) {
+            await (supabase as any).rpc('upsert_repair_checklist_library', { p_category: c.category, p_item_name: c.item_name });
+          }
+        }
       } catch (e: any) {
         toast.error(`第 ${createdIds.length + 1} 個裝置區塊建立失敗：${getErrorMessage(e)}`);
         break;

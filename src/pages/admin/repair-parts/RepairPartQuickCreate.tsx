@@ -21,6 +21,7 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import { GripVertical, ArrowLeft, Sparkles, Plus, Trash2, X, Pencil, Check, Link2, ChevronDown, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -28,136 +29,25 @@ import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ModelPicker } from '@/components/repair/ModelPicker';
+import { SortableSpecField, SortableSelectedTag } from './repairQuickCreatePrimitives';
+const MOCK_VERSIONS: string[] = [];
+import { RepairPartLinksEditor } from '@/components/repair/RepairPartLinksEditor';
 import { useDeviceModels } from '@/hooks/useDeviceModels';
 import { useQuickCreateRepairPart } from '@/hooks/useQuickCreateRepairPart';
 import { useRepairParts, useRepairPartMutations } from '@/hooks/useRepairParts';
-import { useRepairPartCategories } from '@/hooks/useRepairPartCategories';
-import { useRepairPartSpecs } from '@/hooks/useRepairPartSpecs';
+import { useSpecStore } from '@/store/useSpecStore';
+import { useCategorySpecs } from '@/hooks/useCategorySpecs';
 
-// ---------- Mock 資料：大分類 + 對應規格定義 ----------
-// Trigger: source spec 作為觸發者，定義「當我有某值時，顯示 target spec」
-interface TriggerDef {
-  id: string;
-  triggerValue: string;  // 當 source 有此值時
-  targetSpec: string;    // 顯示目標規格
-  relationType: 'visibility' | 'quantity';
-}
+import { TriggerDef, SpecDef, CategoryDef } from "./repairQuickCreateTypes";
 
-interface SpecDef {
-  id: string;
-  name: string;
-  options: string[];
-  required?: boolean;
-  triggers: TriggerDef[]; // 此 spec 作為 source 時的 triggers
-}
+// (primitives imported at top)
 
-interface CategoryDef {
-  id: string;
-  name: string;
-  specs: SpecDef[];
-}
-
-const MOCK_CATEGORIES_ORIGINAL: CategoryDef[] = [
-  {
-    id: 'screen',
-    name: '螢幕總成',
-    specs: [
-      { id: 's1', name: '品質', options: ['換蓋板', '副廠OLED', '副廠TFT'], required: true, triggers: [
-        { id: 't1', triggerValue: '副廠OLED', targetSpec: '品牌', relationType: 'visibility' },
-      ] },
-      { id: 's2', name: '品牌', options: ['三星', 'LG', '京東方', '華星光'], triggers: [] },
-      { id: 's3', name: '顏色', options: ['黑', '白', '金', '玫瑰金'], triggers: [] },
-    ],
-  },
-  {
-    id: 'battery',
-    name: '電池',
-    specs: [
-      { id: 'b1', name: '品質', options: ['原廠', '副廠'], required: true, triggers: [] },
-      { id: 'b2', name: '容量', options: ['標準', '加大'], triggers: [] },
-    ],
-  },
-  {
-    id: 'flex',
-    name: '排線',
-    specs: [
-      { id: 'f1', name: '功能', options: ['充電排線', '音量+電源排線', '音量+電源+閃光燈排線', '指紋排線', '感應排線', '天線'], required: true, triggers: [] },
-      { id: 'f2', name: '品質', options: ['副廠', '原拆', '原廠'], triggers: [] },
-      { id: 'f3', name: '顏色', options: ['黑', '白', '金', '玫瑰金', '藍'], triggers: [] },
-    ],
-  },
-  {
-    id: 'midframe',
-    name: '中框外殼背玻',
-    specs: [
-      { id: 'm1', name: '類型', options: ['中框', '外殼', '背玻', '中框+背玻'], required: true, triggers: [
-        { id: 't2', triggerValue: '中框', targetSpec: '材質', relationType: 'visibility' },
-        { id: 't3', triggerValue: '背玻', targetSpec: '玻璃類型', relationType: 'visibility' },
-      ] },
-      { id: 'm2', name: '材質', options: ['鋁合金', '塑膠', '玻璃', '不鏽鋼'], triggers: [] },
-      { id: 'm3', name: '玻璃類型', options: ['2.5D', '3D', '平面'], triggers: [] },
-      { id: 'm4', name: '顏色', options: ['黑', '白', '金', '藍', '紫', '玫瑰金'], triggers: [] },
-      { id: 'm5', name: '品質', options: ['原廠', '副廠'], triggers: [] },
-    ],
-  },
-  {
-    id: 'camera',
-    name: '鏡頭',
-    specs: [
-      { id: 'c1', name: '位置', options: ['前鏡頭', '後主鏡', '後副鏡', '微距', '廣角', 'ToF'], required: true, triggers: [] },
-      { id: 'c2', name: '品質', options: ['原廠', '副廠'], triggers: [] },
-    ],
-  },
-  {
-    id: 'speaker',
-    name: '喇叭聽筒',
-    specs: [
-      { id: 'sp1', name: '位置', options: ['上喇叭', '下喇叭', '聽筒', '震動馬達'], required: true, triggers: [] },
-      { id: 'sp2', name: '品質', options: ['原廠', '副廠'], triggers: [] },
-    ],
-  },
-];
-
-const MOCK_VERSIONS = ['a版', 'b版', 'c版', 'dtp', 'c3f', '原廠', '副廠'];
-
-// ---------- Sortable spec field wrapper ----------
-function SortableSpecField({ id, children }: { id: string; children: React.ReactNode }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
-  const style = { transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1 };
-  return (
-    <div ref={setNodeRef} style={style} className="rounded-md border bg-muted/20 p-3 space-y-2">
-      <div className="flex items-center gap-1.5">
-        <button type="button" {...attributes} {...listeners} className="cursor-grab text-muted-foreground hover:text-foreground">
-          <GripVertical className="h-4 w-4" />
-        </button>
-        <div className="flex-1">{children}</div>
-      </div>
-    </div>
-  );
-}
-
-// ---------- Sortable selected value tag ----------
-function SortableSelectedTag({ id, value, onRemove }: { id: string; value: string; onRemove: () => void }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
-  const style = { transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1 };
-  return (
-    <span ref={setNodeRef} style={style} className="inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs text-primary font-medium cursor-grab">
-      <button type="button" {...attributes} {...listeners} className="text-muted-foreground hover:text-foreground">
-        <GripVertical className="h-3 w-3" />
-      </button>
-      {value}
-      <button type="button" onClick={onRemove} className="text-muted-foreground hover:text-destructive">
-        <X className="h-3 w-3" />
-      </button>
-    </span>
-  );
-}
-
-export default function QuickCreatePrototype({ onCreated, onSaved, editingId: editingIdProp }: { onCreated?: (partId: string) => void; onSaved?: () => void; editingId?: string | null } = {}) {
+export default function QuickCreatePrototype({ onCreated, onSaved, editingId: editingIdProp, initialDeviceModelId }: { onCreated?: (partId: any) => void; onSaved?: () => void; editingId?: string | null; initialDeviceModelId?: string | null } = {}) {
   const { id: editId } = useParams<{ id?: string }>();
   const [searchParams] = useSearchParams();
   const idFromQuery = searchParams.get('id');
-  const editingId = editingIdProp || editId || idFromQuery;
+  // 當以 dialog 形式嵌入（editingIdProp 有傳入，含 null）時，忽略 URL 參數，避免誤把父路由的 :id 當成零件 id
+  const editingId = editingIdProp !== undefined ? editingIdProp : (editId || idFromQuery);
   const isEdit = !!editingId;
 
   const { data: models } = useDeviceModels();
@@ -166,19 +56,41 @@ export default function QuickCreatePrototype({ onCreated, onSaved, editingId: ed
   const { updateMutation } = useRepairPartMutations();
   const editingPart = isEdit ? parts.find(p => p.id === editingId) || null : null;
 
-  const { categories: dbCategories, isLoading: categoriesLoading } = useRepairPartCategories();
-
+  const { refreshIfStale, specDefinitions } = useSpecStore();
   const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>([]);
-  const { specs: dbSpecs, isLoading: specsLoading } = useRepairPartSpecs(selectedCategoryIds);
 
-  // 將 DB categories 轉為 repairCategories 格式
-  const repairCategories = dbCategories.length > 0
-    ? dbCategories.map(c => ({
-        id: c.id,
-        name: c.name,
-        specs: [] as SpecDef[], // specs loaded separately via useRepairPartSpecs
-      }))
-    : MOCK_CATEGORIES_ORIGINAL;
+  // 載入全域 spec engine
+  useEffect(() => {
+    refreshIfStale(false);
+  }, [refreshIfStale]);
+
+  const { data: globalSpecs } = useCategorySpecs(selectedCategoryIds, {
+    includeAncestors: true,
+    includeTriggerDownstream: true,
+  });
+
+  // 將全域 categories 轉為 repairCategories 格式（供 UI 顯示）
+  const { categories: allCategories, fetchCategories } = useSpecStore();
+  useEffect(() => { fetchCategories(); }, [fetchCategories]);
+  const repairCategories = (allCategories || []).map((c: any) => ({
+    id: c.id,
+    name: c.name,
+    specs: [] as SpecDef[],
+  }));
+
+  // 全域 spec definitions → SpecDef 格式
+  const dbSpecs = (globalSpecs || []).map((s: any) => ({
+    id: s.id,
+    name: s.name,
+    options: s.options || [],
+    required: s.required || false,
+    triggers: (s.triggers || []).map((t: any) => ({
+      id: t.id,
+      triggerValue: t.triggerValue || t.on_value || '',
+      targetSpec: t.targetSpec || t.target_spec || '',
+      relationType: t.relationType || t.relation_type || 'visibility',
+    })),
+  }));
   const [specDefs, setSpecDefs] = useState<SpecDef[]>([]);
   const [specValues, setSpecValues] = useState<Record<string, string[]>>({});
   const [specValueOrder, setSpecValueOrder] = useState<Record<string, string[]>>({});
@@ -190,13 +102,25 @@ export default function QuickCreatePrototype({ onCreated, onSaved, editingId: ed
   const [customInput, setCustomInput] = useState<Record<string, string>>({});
 
   const [deviceModelIds, setDeviceModelIds] = useState<string[]>([]);
+  useEffect(() => {
+    if (!isEdit && initialDeviceModelId && deviceModelIds.length === 0) {
+      setDeviceModelIds([initialDeviceModelId]);
+    }
+  }, [isEdit, initialDeviceModelId]); // eslint-disable-line react-hooks/exhaustive-deps
   const [defaultCost, setDefaultCost] = useState(0);
   const [defaultPrice, setDefaultPrice] = useState(0);
   const [version, setVersion] = useState('');
   const [versionInput, setVersionInput] = useState('');
   const [loadedSpecValues, setLoadedSpecValues] = useState<Record<string, string[]> | null>(null);
   const [createProduct, setCreateProduct] = useState(true);
+  const [variantSpecs, setVariantSpecs] = useState('');
+  // 多變體 option group 管理
+  const [optionGroups, setOptionGroups] = useState<{ name: string; values: string[] }[]>([]);
+  const [newGroupInput, setNewGroupInput] = useState('');
+  const [editLinks, setEditLinks] = useState<import('@/hooks/useRepairParts').RepairPartLinkInput[]>([]);
+  const [createLinks, setCreateLinks] = useState<import('@/hooks/useRepairParts').RepairPartLinkInput[]>([]);
   const [nameOverride, setNameOverride] = useState('');
+  const [nameError, setNameError] = useState<string | null>(null);
   const [nameAuto, setNameAuto] = useState(true);
   const [expandedTriggers, setExpandedTriggers] = useState<Record<string, boolean>>({});
   const [newTriggerState, setNewTriggerState] = useState<Record<string, { triggerValue: string; targetSpec: string; relationType: 'visibility' | 'quantity' }>>({});
@@ -214,6 +138,14 @@ export default function QuickCreatePrototype({ onCreated, onSaved, editingId: ed
       ? editingPart.device_models.map((m: any) => m.id)
       : (editingPart.device_model_id ? [editingPart.device_model_id] : []);
     setDeviceModelIds(modelIds);
+
+    setEditLinks((editingPart.links || []).map((l: any) => ({
+      id: l.id || null,
+      product_id: l.product_id,
+      variant_id: l.variant_id || null,
+      spec_label: l.spec_label || null,
+      is_default: !!l.is_default,
+    })));
     if (editingPart.device_model_id) setSelectedCategoryIds([]); // keep simple
 
     // 編輯模式：載入分類與規格
@@ -248,32 +180,8 @@ export default function QuickCreatePrototype({ onCreated, onSaved, editingId: ed
 
   useEffect(() => {
     if (dbSpecs.length === 0) {
-      // Fallback to mock specs if no DB specs
-      const seen = new Set<string>();
-      const result: SpecDef[] = [];
-      MOCK_CATEGORIES_ORIGINAL.filter(c => selectedCategoryIds.includes(c.id) || selectedCategoryIds.length === 0).forEach(cat => {
-        cat.specs.forEach(spec => {
-          if (seen.has(spec.name)) return;
-          seen.add(spec.name);
-          result.push({ ...spec, triggers: [...spec.triggers] });
-        });
-      });
-      // If no categories selected, show all mock specs
-      if (selectedCategoryIds.length === 0) {
-        const allSpecs = MOCK_CATEGORIES_ORIGINAL.flatMap(c => c.specs);
-        const seen2 = new Set<string>();
-        const result2: SpecDef[] = [];
-        allSpecs.forEach(spec => {
-          if (seen2.has(spec.name)) return;
-          seen2.add(spec.name);
-          result2.push({ ...spec, triggers: [...spec.triggers] });
-        });
-        setSpecDefs(result2);
-        setSpecOrder(result2.map(s => s.id));
-      } else {
-        setSpecDefs(result);
-        setSpecOrder(result.map(s => s.id));
-      }
+      setSpecDefs([]);
+      setSpecOrder([]);
       setSpecValues({});
       return;
     }
@@ -492,9 +400,6 @@ export default function QuickCreatePrototype({ onCreated, onSaved, editingId: ed
         .map(m => (m!.brand_name ? `${m!.brand_name} ${m!.name}` : m!.name));
       if (modelNames.length > 0) parts.push(modelNames.join(' / '));
     }
-    if (selectedCategories.length > 0) {
-      parts.push(selectedCategories.map(c => c.name).join('、'));
-    }
     if (version.trim()) {
       parts.push(`(${version.trim()})`);
     }
@@ -563,9 +468,6 @@ export default function QuickCreatePrototype({ onCreated, onSaved, editingId: ed
                 <h2 className="text-sm font-semibold flex items-center gap-2">
                   <Sparkles className="h-4 w-4 text-primary" /> 規格管理（每規格一行，拖曳排序）
                 </h2>
-                <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={handleAddSpec}>
-                  <Plus className="h-3 w-3 mr-1" /> 新增規格定義
-                </Button>
               </div>
 
               <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
@@ -824,9 +726,6 @@ export default function QuickCreatePrototype({ onCreated, onSaved, editingId: ed
                   placeholder="輸入新規格名稱後按 Enter"
                   className="h-8 text-xs flex-1"
                 />
-                <Button type="button" variant="outline" size="sm" className="h-8 text-xs" onClick={handleAddSpec} disabled={!newSpecName.trim()}>
-                  <Plus className="h-3 w-3 mr-1" /> 新增規格定義
-                </Button>
               </div>
             </div>
           )}
@@ -856,7 +755,7 @@ export default function QuickCreatePrototype({ onCreated, onSaved, editingId: ed
               />
               {versionInput.trim() && MOCK_VERSIONS.filter(v => v.toLowerCase().includes(versionInput.toLowerCase()) && v !== version).length > 0 && (
                 <div className="absolute z-50 mt-1 w-full rounded-md border bg-popover shadow-md max-h-40 overflow-auto">
-                  {MOCK_VERSIONS
+                   {MOCK_VERSIONS
                     .filter(v => v.toLowerCase().includes(versionInput.toLowerCase()) && v !== version)
                     .slice(0, 8)
                     .map(v => (
@@ -956,33 +855,70 @@ export default function QuickCreatePrototype({ onCreated, onSaved, editingId: ed
               <Label className="flex items-center gap-1.5"><Plus className="h-3.5 w-3.5" />庫存商品連結</Label>
               <Button type="button" variant="outline" size="sm" className="h-7 text-xs">新增連結</Button>
             </div>
-            {isEdit && editingPart?.links && editingPart.links.length > 0 ? (
-              <div className="space-y-1">
-                {editingPart.links.map((l: any) => (
-                  <div key={l.id} className="text-xs rounded-md border px-3 py-2 flex items-center justify-between">
-                    <span className="truncate">{l.variant_name || l.product_name}{l.sku ? ` (${l.sku})` : ''}</span>
-                    {l.is_default && <span className="text-amber-500 text-[10px]">預設</span>}
-                  </div>
-                ))}
-                <p className="text-[10px] text-muted-foreground">編輯連結請至零件列表頁操作。</p>
-              </div>
-            ) : (
-              <p className="text-xs text-muted-foreground rounded-md border border-dashed px-3 py-3 text-center">
-                尚未綁定庫存商品。未綁定的零件無法扣庫存或叫料。
-              </p>
-            )}
+            <RepairPartLinksEditor
+              links={isEdit ? editLinks : createLinks}
+              onChange={isEdit ? setEditLinks : setCreateLinks}
+              version={version}
+            />
           </div>
 
           {/* 8. 同時建立庫存商品（僅新建模式） */}
-          {!isEdit && (
-          <div className="flex items-center justify-between rounded-md border px-3 py-2">
-            <div>
-              <Label htmlFor="create-product">同時建立庫存商品</Label>
-              <p className="text-[11px] text-muted-foreground">勾選後，建立零件時自動建立 product + variant（item_type=repair_part），並綁定庫存連結。</p>
+            {!isEdit && (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between rounded-md border px-3 py-2">
+                <div>
+                  <Label htmlFor="create-product">同時建立庫存商品</Label>
+                  <p className="text-[11px] text-muted-foreground">勾選後，建立零件時自動建立 product + variant（item_type=repair_part），並綁定庫存連結。</p>
+                </div>
+                <Switch id="create-product" checked={createProduct} onCheckedChange={setCreateProduct} />
+              </div>
+              {createProduct && (
+                <div className="rounded-md border px-3 py-2 space-y-2">
+                  <Label className="text-xs">規格選項（多變體）</Label>
+                  {/* Option groups */}
+                  {optionGroups.map((g, gi) => (
+                    <div key={gi} className="rounded border p-2 space-y-1 bg-muted/20">
+                      <div className="flex items-center gap-2">
+                        <Input
+                          value={g.name}
+                          onChange={(e) => {
+                            const next = [...optionGroups];
+                            next[gi] = { ...next[gi], name: e.target.value };
+                            setOptionGroups(next);
+                          }}
+                          placeholder="群組名稱（如：顏色）"
+                          className="h-7 text-xs flex-1"
+                        />
+                        <Button type="button" variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => setOptionGroups(optionGroups.filter((_, i) => i !== gi))}>
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                      <Input
+                        value={g.values.join(', ')}
+                        onChange={(e) => {
+                          const next = [...optionGroups];
+                          next[gi] = { ...next[gi], values: e.target.value.split(',').map(v => v.trim()).filter(Boolean) };
+                          setOptionGroups(next);
+                        }}
+                        placeholder="選項值（逗號分隔，如：黑, 白, 紅）"
+                        className="h-7 text-xs"
+                      />
+                    </div>
+                  ))}
+                  <Button type="button" variant="outline" size="sm" className="h-7 text-xs gap-1" onClick={() => setOptionGroups([...optionGroups, { name: '', values: [] }])}>
+                    <Plus className="h-3 w-3" /> 新增規格群組
+                  </Button>
+                  {/* Preview */}
+                  {optionGroups.some(g => g.values.length > 0) && (
+                    <div className="text-[10px] text-muted-foreground">
+                      將產生 {optionGroups.reduce((acc, g) => acc * (g.values.length || 1), 1)} 個變體
+                    </div>
+                  )}
+                  <p className="text-[10px] text-muted-foreground">每個群組的選項值會以 Cartesian product 展開為多個 variant。成本/售價共用預設值。</p>
+                </div>
+              )}
             </div>
-            <Switch id="create-product" checked={createProduct} onCheckedChange={setCreateProduct} />
-          </div>
-          )}
+            )}
         </div>
 
         {/* 右：預覽 */}
@@ -1058,7 +994,20 @@ export default function QuickCreatePrototype({ onCreated, onSaved, editingId: ed
               <Button
                 className="w-full"
                 disabled={!displayName || createMutation.isPending || updateMutation.isPending}
-                onClick={() => {
+                onClick={async () => {
+                  // 重複名稱檢查
+                  if (!isEdit) {
+                    const { data: existing } = await (supabase as any)
+                      .from('repair_parts')
+                      .select('id')
+                      .eq('name', displayName.trim())
+                      .eq('device_model_id', deviceModelIds.length > 0 ? deviceModelIds[0] : null)
+                      .limit(1);
+                    if (existing && existing.length > 0) {
+                      toast.error('已存在同名零件（同機型），請修改名稱');
+                      return;
+                    }
+                  }
                   const specValuesObj: Record<string, string[]> = {};
                   for (const [k, v] of Object.entries(specValues)) {
                     if (v && v.length > 0) specValuesObj[k] = v;
@@ -1076,15 +1025,9 @@ export default function QuickCreatePrototype({ onCreated, onSaved, editingId: ed
                          is_active: true,
                          sort_order: editingPart?.sort_order || 0,
                          version: version || null,
-                         links: editingPart?.links?.map((l: any) => ({
-                           id: l.id,
-                           product_id: l.product_id,
-                           variant_id: l.variant_id || null,
-                           spec_label: l.spec_label || null,
-                           is_default: !!l.is_default,
-                         })) || [],
+                          links: editLinks,
                        },
-                       keepIds: (editingPart?.links || []).map((l: any) => l.id),
+                       keepIds: editLinks.map(l => l.id).filter(Boolean) as string[],
                        deviceModelIds: deviceModelIds,
                      }, {
                        onSuccess: async () => {
@@ -1128,7 +1071,18 @@ export default function QuickCreatePrototype({ onCreated, onSaved, editingId: ed
                     category_ids: selectedCategoryIds,
                     spec_values: specValuesObj,
                     create_product: createProduct,
-                    links: [],
+                     links: createLinks,
+                     variants: createProduct && optionGroups.some(g => g.values.length > 0) ? (() => {
+                       const groups = optionGroups.filter(g => g.values.length > 0);
+                       if (groups.length === 0) return null;
+                       let combos: string[][] = [[]];
+                       for (const g of groups) {
+                         const next: string[][] = [];
+                         for (const c of combos) for (const v of g.values) next.push([...c, v]);
+                         combos.splice(0, combos.length, ...next);
+                       }
+                       return combos.map((combo, i) => ({ name: displayName + ' - ' + combo.join(' / '), spec_label: combo.join(' / '), is_default: i === 0 }));
+                     })() : null,
                   }, {
                     onSuccess: (result: any) => { onCreated?.(result); onSaved?.(); },
                   });

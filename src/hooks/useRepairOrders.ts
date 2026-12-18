@@ -129,13 +129,11 @@ export function useRepairOrders(storeId?: string | null) {
 
   const updateStatusMutation = useMutation({
     mutationFn: async ({ id, status }: { id: string; status: string }) => {
-      const { data, error } = await (supabase as any).from('repair_orders')
-        .update({ status: status as any })
-        .eq('id', id)
-        .select()
-        .single();
+      const { data, error } = await (supabase as any).rpc('transition_repair_status', { p_order_id: id, p_new_status: status });
       if (error) throw error;
-      return data;
+      const result = data as { ok?: boolean; reason?: string; status?: string } | null;
+      if (result && result.ok === false) throw new Error(result.reason || '狀態更新失敗');
+      return { id, status: result?.status || status };
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey });

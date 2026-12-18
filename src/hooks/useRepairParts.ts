@@ -76,15 +76,42 @@ export function resolveLinkOf(part: Pick<RepairPart, 'links'>) {
   return part.links.find(l => l.is_default) || part.links[0];
 }
 
-function mapPart(raw: any, stockMap: Map<string, number>, specMap?: Map<string, Record<string, any>>): RepairPart {
+interface RawRepairPartLink {
+  id: string;
+  repair_part_id: string;
+  product_id: string;
+  variant_id: string | null;
+  spec_label: string | null;
+  is_default: boolean;
+  sort_order: number | null;
+  product_name: string | null;
+  product_code: string | null;
+  variant_name: string | null;
+  sku: string | null;
+  unit_cost: number | null;
+  stock: number | null;
+}
+
+interface RawRepairPart {
+  id: string;
+  device_model_id: string | null;
+  name: string;
+  description: string | null;
+  supplier_id: string | null;
+  default_unit_cost: number | null;
+  default_unit_price: number | null;
+  is_active: boolean | null;
+  sort_order: number | null;
+  version: string | null;
+  spec_values: Record<string, unknown> | null;
+  device_model: { name: string } | null;
+  device_models: { device_model: { id: string; name: string } }[] | null;
+  links: RawRepairPartLink[] | null;
+}
+
+function mapPart(raw: RawRepairPart, stockMap: Map<string, number>, specMap?: Map<string, Record<string, unknown>>): RepairPart {
   const links: RepairPartLink[] = (raw.links || []).map((l: any) => {
-    const variant = l.variant;
-    const product = l.product;
-    const unitCost = Number(
-      variant?.wholesale_price
-      ?? product?.unified_wholesale_price
-      ?? 0,
-    ) || 0;
+    const unitCost = Number(l.unit_cost) || 0;
     return {
       id: l.id,
       repair_part_id: raw.id,
@@ -93,12 +120,12 @@ function mapPart(raw: any, stockMap: Map<string, number>, specMap?: Map<string, 
       spec_label: l.spec_label || null,
       is_default: !!l.is_default,
       sort_order: l.sort_order ?? 0,
-      product_name: product?.name || '未命名商品',
-      product_code: product?.code || null,
-      variant_name: variant?.name || null,
-      sku: variant?.sku || null,
+      product_name: l.product_name || '未命名商品',
+      product_code: l.product_code || null,
+      variant_name: l.variant_name || null,
+      sku: l.sku || null,
       unit_cost: unitCost,
-      stock: stockMap.get(`${l.product_id}|${l.variant_id || ''}`) || 0,
+      stock: Number(l.stock) || 0,
     };
   }).sort((a, b) => a.sort_order - b.sort_order);
 
@@ -113,11 +140,9 @@ function mapPart(raw: any, stockMap: Map<string, number>, specMap?: Map<string, 
     is_active: raw.is_active !== false,
     sort_order: raw.sort_order ?? 0,
     version: raw.version || null,
-    spec_values: (raw.links || []).length > 0
-      ? specMap?.get((raw.links || [])[0]?.product_id) || null
-      : null,
+    spec_values: raw.spec_values || null,
     device_model: raw.device_model || null,
-    device_models: (raw.device_models || []).map((r: any) => r.device_model).filter(Boolean),
+    device_models: (raw.device_models || []).map((r: { device_model: { id: string; name: string } }) => r.device_model).filter(Boolean),
     links,
   };
 }
@@ -128,60 +153,10 @@ export function useRepairParts() {
   const { data, isLoading, error } = useQuery({
     queryKey: PARTS_QUERY_KEY,
     queryFn: async () => {
-      const { data: parts, error: partsError } = await (supabase as any)
-        .from('repair_parts')
-        .select(`
-          *,
-          device_model:device_model_id(name),
-          device_models:repair_part_device_models(device_model:device_model_id(id, name)),
-          links:repair_part_variants(
-            *,
-            product:product_id(name, code, unified_wholesale_price),
-            variant:variant_id(name, sku, wholesale_price)
-          )
-        `)
-        .order('sort_order')
-        .order('name');
-      if (partsError) throw partsError;
-
-      const rows = (parts || []) as any[];
-      const productIds = Array.from(new Set(
-        rows.flatMap(p => (p.links || []).map((l: any) => l.product_id as string)),
-      ));
-
-      const stockMap = new Map<string, number>();
-      if (productIds.length > 0) {
-        const { data: inv, error: invError } = await (supabase as any)
-          .from('product_inventory')
-          .select('product_id, variant_id, quantity, warehouse:warehouse_id(code, type)')
-          .in('product_id', productIds);
-        if (invError) throw invError;
-        (inv || [])
-          .filter((r: any) => r.warehouse && (r.warehouse.code === 'own' || r.warehouse.type === '自有倉'))
-          .forEach((r: any) => {
-            const key = `${r.product_id}|${r.variant_id || ''}`;
-            stockMap.set(key, (stockMap.get(key) || 0) + (Number(r.quantity) || 0));
-          });
-      }
-
-      // 載入 spec_values（從 entity_spec_values，entity_type='product'）
-      const specMap = new Map<string, Record<string, any>>();
-      if (productIds.length > 0) {
-        const { data: specs, error: specError } = await (supabase as any)
-          .from('entity_spec_values')
-          .select('entity_id, value')
-          .eq('entity_type', 'product')
-          .in('entity_id', productIds);
-        if (!specError && specs) {
-          (specs || []).forEach((s: any) => {
-            if (s.entity_id && s.value) {
-              specMap.set(s.entity_id, s.value);
-            }
-          });
-        }
-      }
-
-      return rows.map(p => mapPart(p, stockMap, specMap)).sort((a, b) => a.sort_order - b.sort_order);
+      const { data: rpcData, error: rpcError } = await (supabase as any).rpc('list_repair_parts_with_stock');
+      if (rpcError) throw rpcError;
+      const rows = (rpcData || []) as RawRepairPart[];
+      return rows.map(p => mapPart(p, new Map(), undefined)).sort((a, b) => a.sort_order - b.sort_order);
     },
   });
 
