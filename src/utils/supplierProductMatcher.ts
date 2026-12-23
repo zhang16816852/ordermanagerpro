@@ -3,9 +3,20 @@ import type { ProductWithDetails, ProductVariant } from '@/types/product';
 import type { SupplierProductMapping } from '@/pages/admin/purchase-orders/hooks/useSupplierMappings';
 
 /**
- * 比對鍵優先序：supplier_mappings (vendor_product_id) → supplier_sku → barcode → sku → name
+ * 名稱比對正規化：
+ * 網頁複製的文字會把連續空白收合為單一半形空白，且可能夾雜 NBSP / 全形空白 / 零寬字元，
+ * 比對名稱前統一收合連續空白並去除頭尾空白。
+ */
+export function normalizeNameForCompare(value: unknown): string {
+  return String(value ?? '')
+    .replace(/[\s\u00A0\u3000\u200B-\u200D\uFEFF]+/g, ' ')
+    .trim();
+}
+
+/**
+ * 比對鍵優先序：supplier_mappings (vendor_product_id → vendor_product_name) → supplier_sku → barcode → sku → name
  *
- * 當 supplierMappings 提供時，優先用 vendor_product_id 匹配。
+ * 當 supplierMappings 提供時，優先用 vendor_product_id 匹配；若找不到再以正規化後的 vendor_product_name 匹配。
  * 匹配成功後，比對的是 mapping 的 vendor_product_name/vendor_unit_cost（不是內部產品）。
  */
 function getMatchKey(
@@ -15,13 +26,32 @@ function getMatchKey(
 ): { product: ProductWithDetails | null; variant: ProductVariant | null; mapping: SupplierProductMapping | null; keyType: string } {
   // 0. supplier_product_mappings（廠商代號 → 內部產品/變體）
   if (supplierMappings) {
-    const mapping = supplierMappings.find(m => m.vendor_product_id === sp.supplier_sku);
+    const skuKey = String(sp.supplier_sku ?? '').trim();
+    const mapping = skuKey
+      ? supplierMappings.find(m => String(m.vendor_product_id ?? '').trim() === skuKey)
+      : undefined;
     if (mapping) {
       const product = existingProducts.find(p => p.id === mapping.internal_product_id) || null;
       const variant = mapping.internal_variant_id
         ? (product?.variants || []).find(v => v.id === mapping.internal_variant_id) || null
         : null;
       return { product, variant, mapping, keyType: 'supplier_mapping' };
+    }
+
+    // 0b. 廠商代號未命中時（例如從網站貼上無代號清單），改以正規化廠商品名匹配（主對照優先）
+    const normSpName = normalizeNameForCompare(sp.name);
+    if (normSpName) {
+      const nameMatches = supplierMappings.filter(
+        m => normalizeNameForCompare(m.vendor_product_name) === normSpName,
+      );
+      if (nameMatches.length > 0) {
+        const best = nameMatches.find(m => m.is_primary) || nameMatches[0];
+        const product = existingProducts.find(p => p.id === best.internal_product_id) || null;
+        const variant = best.internal_variant_id
+          ? (product?.variants || []).find(v => v.id === best.internal_variant_id) || null
+          : null;
+        return { product, variant, mapping: best, keyType: 'supplier_mapping_name' };
+      }
     }
   }
 
@@ -40,9 +70,12 @@ function getMatchKey(
       }
     }
   }
-  // 3. name（精確匹配）
-  for (const p of existingProducts) {
-    if (p.name === sp.name) return { product: p, variant: null, mapping: null, keyType: 'name' };
+  // 3. name（正規化空白後精確匹配）
+  const normName = normalizeNameForCompare(sp.name);
+  if (normName) {
+    for (const p of existingProducts) {
+      if (normalizeNameForCompare(p.name) === normName) return { product: p, variant: null, mapping: null, keyType: 'name' };
+    }
   }
   return { product: null, variant: null, mapping: null, keyType: 'none' };
 }
@@ -51,6 +84,12 @@ function compareField(field: string, oldVal: unknown, newVal: unknown): boolean 
   if (oldVal === newVal) return true;
   if (oldVal == null && newVal == null) return true;
   if (oldVal == null || newVal == null) return false;
+  if (field === 'name') {
+    // 正規化後相同但原始字串不同（例如空白數量不同）→ 仍視為需要更新，
+    // 以便將儲存的名稱更新為爬蟲抓取的版本（修正空白不一致問題）
+    if (normalizeNameForCompare(oldVal) !== normalizeNameForCompare(newVal)) return false;
+    return String(oldVal ?? '') === String(newVal ?? '');
+  }
   if (typeof oldVal === 'number' && typeof newVal === 'number') {
     return Math.abs(oldVal - newVal) < 0.0001;
   }
@@ -183,19 +222,25 @@ export function matchSupplierProducts(
           action: 'unchanged',
           matched_product_id: product?.id,
           matched_variant_id: variant?.id,
-          reason: `比對鍵：${keyType}（廠商代號已對應）`,
+          matched_mapping_id: mapping.id,
+          reason: keyType === 'supplier_mapping_name'
+            ? `比對鍵：${keyType}（廠商品名已對應）`
+            : `比對鍵：${keyType}（廠商代號已對應）`,
         });
       } else {
         const nameChange = changes.find(c => c.field === 'name');
-        const isConflict = nameChange && String(nameChange.old_value).trim() !== String(nameChange.new_value).trim() &&
-          !String(nameChange.old_value).trim().includes(String(nameChange.new_value).trim()) &&
-          !String(nameChange.new_value).trim().includes(String(nameChange.old_value).trim());
+        const oldNameNorm = nameChange ? normalizeNameForCompare(nameChange.old_value) : '';
+        const newNameNorm = nameChange ? normalizeNameForCompare(nameChange.new_value) : '';
+        const isConflict = nameChange && oldNameNorm !== newNameNorm &&
+          !oldNameNorm.includes(newNameNorm) &&
+          !newNameNorm.includes(oldNameNorm);
 
         diffs.push({
           supplier_product: sp,
           action: isConflict ? 'conflict' : 'update',
           matched_product_id: product?.id,
           matched_variant_id: variant?.id,
+          matched_mapping_id: mapping.id,
           changes,
           reason: isConflict ? '品名差異過大，請確認' : `比對鍵：${keyType}，${changes.length} 個欄位有變更`,
         });
@@ -217,9 +262,11 @@ export function matchSupplierProducts(
         });
       } else {
         const nameChange = changes.find(c => c.field === 'name');
-        const isConflict = nameChange && String(nameChange.old_value).trim() !== String(nameChange.new_value).trim() &&
-          !String(nameChange.old_value).trim().includes(String(nameChange.new_value).trim()) &&
-          !String(nameChange.new_value).trim().includes(String(nameChange.old_value).trim());
+        const oldNameNorm = nameChange ? normalizeNameForCompare(nameChange.old_value) : '';
+        const newNameNorm = nameChange ? normalizeNameForCompare(nameChange.new_value) : '';
+        const isConflict = nameChange && oldNameNorm !== newNameNorm &&
+          !oldNameNorm.includes(newNameNorm) &&
+          !newNameNorm.includes(oldNameNorm);
 
         diffs.push({
           supplier_product: sp,

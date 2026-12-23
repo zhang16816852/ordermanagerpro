@@ -153,7 +153,7 @@ export function RepairItemsSection({
                             >
                               已扣庫存
                             </Badge>
-                          ) : (item.product_id || item.variant_id) ? (
+                          ) : (item.product_id || item.variant_id || item.repair_part?.repair_part_variants?.length) ? (
                             <Button
                               type="button"
                               variant="outline"

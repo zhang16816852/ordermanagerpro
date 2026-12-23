@@ -1,5 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface VariantOptionsPickerProps {
@@ -12,6 +14,8 @@ interface VariantOptionsPickerProps {
 
 export function VariantOptionsPicker({ product, onVariantSelect, onSelectionChange, onHasRequiredOptions, getVariantQuantity }: VariantOptionsPickerProps) {
     const [selectedOptions, setSelectedOptions] = useState<Record<string, string | null>>({});
+    const [dimSearch, setDimSearch] = useState<Record<string, string>>({});
+    const [showUnavailable, setShowUnavailable] = useState<Record<string, boolean>>({});
 
     const optionDimensions = useMemo(() => {
         if (!product?.option_groups) return [];
@@ -243,37 +247,111 @@ export function VariantOptionsPicker({ product, onVariantSelect, onSelectionChan
         );
     };
 
+    // 每個維度：搜尋 + 已選置頂 + 不可用折疊
+    const filterDimValues = (key: string, vals: { id?: string; label: string; hex_code?: string | null }[]) => {
+        const q = (dimSearch[key] || '').trim().toLowerCase();
+        const filtered = q
+            ? vals.filter(v => (v.label || '').toLowerCase().includes(q))
+            : vals;
+        // 已選置頂，其次可用，最後不可用
+        const sel = selectedOptions[key];
+        return [...filtered].sort((a, b) => {
+            const aKey = a.id || a.label;
+            const bKey = b.id || b.label;
+            const aSel = sel === aKey ? 0 : 1;
+            const bSel = sel === bKey ? 0 : 1;
+            if (aSel !== bSel) return aSel - bSel;
+            const aAvail = isOptionAvailable(key, aKey) ? 0 : 1;
+            const bAvail = isOptionAvailable(key, bKey) ? 0 : 1;
+            if (aAvail !== bAvail) return aAvail - bAvail;
+            return 0;
+        });
+    };
+
     return (
         <div className="space-y-6">
-            {allDimensions.map(({ key, name, values }) => (
-                <div key={key} className="space-y-3">
-                    <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-widest">
-                        {name}
-                    </h3>
-                    {isModelDim(key) && modelSeriesMap.size > 0 ? (
-                        <div className="space-y-3">
-                            {groupModelValues(values).map(([series, sValues]) => (
-                                <div key={series} className="space-y-1.5">
-                                    <div className="text-[11px] font-medium text-muted-foreground/80 px-1">
-                                        {series} <span className="text-[10px] opacity-60">({sValues.length})</span>
+            {allDimensions.map(({ key, name, values }) => {
+                const wide = isModelDim(key);
+                const q = dimSearch[key] || '';
+                const hasSearch = values.length > 8;
+                const sorted = filterDimValues(key, values);
+                const available = sorted.filter(v => isOptionAvailable(key, v.id || v.label));
+                const unavailable = sorted.filter(v => !isOptionAvailable(key, v.id || v.label));
+                const showUnavail = showUnavailable[key] ?? false;
+
+                const renderPills = (vals: typeof values, w: boolean) => (
+                    <div className="flex flex-wrap gap-2">
+                        {vals.map(val => renderPill(key, val, w))}
+                    </div>
+                );
+
+                return (
+                    <div key={key} className="space-y-3">
+                        <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-widest">
+                            {name}
+                        </h3>
+                        {hasSearch && (
+                            <div className="relative">
+                                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                                <Input
+                                    value={q}
+                                    onChange={(e) => setDimSearch(prev => ({ ...prev, [key]: e.target.value }))}
+                                    placeholder={`搜尋 ${name}...`}
+                                    className="h-8 pl-8 text-xs"
+                                />
+                            </div>
+                        )}
+                        {isModelDim(key) && modelSeriesMap.size > 0 ? (
+                            <div className="space-y-3">
+                                {groupModelValues(available).map(([series, sValues]) => (
+                                    <div key={series} className="space-y-1.5">
+                                        <div className="text-[11px] font-medium text-muted-foreground/80 px-1">
+                                            {series} <span className="text-[10px] opacity-60">({sValues.length})</span>
+                                        </div>
+                                        {renderPills(sValues, true)}
                                     </div>
-                                    <div className="flex flex-wrap gap-2">
-                                        {sValues.map(val => renderPill(key, val, true))}
+                                ))}
+                                {unavailable.length > 0 && (
+                                    <div className="pt-1">
+                                        <button
+                                            type="button"
+                                            className="text-[11px] text-muted-foreground hover:text-foreground"
+                                            onClick={() => setShowUnavailable(prev => ({ ...prev, [key]: !showUnavail }))}
+                                        >
+                                            {showUnavail ? '收合' : '展開'} 不可用 ({unavailable.length})
+                                        </button>
+                                        {showUnavail && (
+                                            <div className="flex flex-wrap gap-2 mt-1.5 opacity-40">
+                                                {unavailable.map(val => renderPill(key, val, true))}
+                                            </div>
+                                        )}
                                     </div>
-                                </div>
-                            ))}
-                        </div>
-                    ) : isModelDim(key) ? (
-                        <div className="flex flex-wrap gap-2">
-                            {values.map(val => renderPill(key, val, true))}
-                        </div>
-                    ) : (
-                        <div className="flex flex-wrap gap-2">
-                            {values.map(val => renderPill(key, val, false))}
-                        </div>
-                    )}
-                </div>
-            ))}
+                                )}
+                            </div>
+                        ) : (
+                            <>
+                                {renderPills(available, wide)}
+                                {unavailable.length > 0 && (
+                                    <div className="pt-1">
+                                        <button
+                                            type="button"
+                                            className="text-[11px] text-muted-foreground hover:text-foreground"
+                                            onClick={() => setShowUnavailable(prev => ({ ...prev, [key]: !showUnavail }))}
+                                        >
+                                            {showUnavail ? '收合' : '展開'} 不可用 ({unavailable.length})
+                                        </button>
+                                        {showUnavail && (
+                                            <div className="flex flex-wrap gap-2 mt-1.5 opacity-40">
+                                                {unavailable.map(val => renderPill(key, val, wide))}
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
+                            </>
+                        )}
+                    </div>
+                );
+            })}
         </div>
     );
 }

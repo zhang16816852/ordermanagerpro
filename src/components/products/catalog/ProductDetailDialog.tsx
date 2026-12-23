@@ -326,7 +326,7 @@ export function ProductDetailDialog({
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="max-w-2xl overflow-y-auto max-h-[90vh]">
+            <DialogContent className="max-w-[calc(100vw-2rem)] sm:max-w-2xl overflow-y-auto max-h-[90vh]">
                 <DialogHeader>
                     <DialogTitle className="text-xl">{product.name}</DialogTitle>
                     <DialogDescription className="font-mono text-sm">

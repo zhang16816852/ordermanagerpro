@@ -14,7 +14,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
 import { CheckCircle2, Plus, Pencil, AlertTriangle, Minus, ChevronDown, ChevronRight, FileUp, ClipboardPaste, Upload, X, Tag, DollarSign } from 'lucide-react';
 import { parseSupplierProductExcel, parseSupplierProductText } from '@/utils/supplierProductParser';
-import { matchSupplierProducts, summarizeDiffs } from '@/utils/supplierProductMatcher';
+import { matchSupplierProducts, summarizeDiffs, normalizeNameForCompare } from '@/utils/supplierProductMatcher';
 import { SupplierProduct, ProductDiff, DiffAction } from '@/utils/supplierProductSchema';
 import { useSupplierMappings } from '@/pages/admin/purchase-orders/hooks/useSupplierMappings';
 
@@ -254,7 +254,8 @@ export function SupplierProductDiffDialog({
       if (!diff) continue;
 
       try {
-        const mapping = mappings?.find(m => m.vendor_product_id === diff.supplier_product.supplier_sku);
+        const mapping = (diff.matched_mapping_id ? mappingById.get(diff.matched_mapping_id) : undefined)
+          || mappingBySku.get(String(diff.supplier_product.supplier_sku ?? '').trim());
 
         if (mapping) {
           // 計算新舊名稱
@@ -299,7 +300,8 @@ export function SupplierProductDiffDialog({
 
         // 無狀態變更 → 根據 action 執行原有邏輯
         if (diff.action === 'update') {
-          const mapping = mappings?.find(m => m.vendor_product_id === diff.supplier_product.supplier_sku);
+          const mapping = (diff.matched_mapping_id ? mappingById.get(diff.matched_mapping_id) : undefined)
+            || mappingBySku.get(String(diff.supplier_product.supplier_sku ?? '').trim());
           if (mapping) {
             const updates: Record<string, any> = { updated_at: new Date().toISOString() };
             for (const change of diff.changes || []) {
@@ -320,7 +322,8 @@ export function SupplierProductDiffDialog({
           setApplying(false);
           return;
         } else if (diff.action === 'conflict') {
-          const mapping = mappings?.find(m => m.vendor_product_id === diff.supplier_product.supplier_sku);
+          const mapping = (diff.matched_mapping_id ? mappingById.get(diff.matched_mapping_id) : undefined)
+            || mappingBySku.get(String(diff.supplier_product.supplier_sku ?? '').trim());
           if (mapping) {
             const updates: Record<string, any> = { updated_at: new Date().toISOString() };
             if (diff.supplier_product.name) updates.vendor_product_name = diff.supplier_product.name;
@@ -448,18 +451,26 @@ export function SupplierProductDiffDialog({
 
   const summary = useMemo(() => summarizeDiffs(diffs), [diffs]);
 
-  // 預先建立 vendor_product_id -> mapping 的 Map，避免在迴圈中重複 O(n*m) 查找
+  // 預先建立 vendor_product_id / id -> mapping 的 Map，避免在迴圈中重複 O(n*m) 查找
   const mappingBySku = useMemo(() => {
     const m = new Map<string, any>();
     (mappings || []).forEach((mm: any) => {
-      if (mm?.vendor_product_id) m.set(mm.vendor_product_id, mm);
+      if (mm?.vendor_product_id) m.set(String(mm.vendor_product_id).trim(), mm);
+    });
+    return m;
+  }, [mappings]);
+
+  const mappingById = useMemo(() => {
+    const m = new Map<string, any>();
+    (mappings || []).forEach((mm: any) => {
+      if (mm?.id) m.set(mm.id, mm);
     });
     return m;
   }, [mappings]);
 
   // 只保留「符合條件的原始 index」，避免 render 時再用 diffs.indexOf() 造成 O(n²)
   const filteredIndices = useMemo(() => {
-    const search = deferredSearchText.trim().toLowerCase();
+    const searchTerms = normalizeNameForCompare(deferredSearchText).toLowerCase().split(/\s+/).filter(Boolean);
     const out: number[] = [];
     for (let i = 0; i < diffs.length; i++) {
       const d = diffs[i];
@@ -467,16 +478,17 @@ export function SupplierProductDiffDialog({
       if (actionFilter !== 'all' && d.action !== actionFilter) continue;
       if (categoryFilter !== 'all' && d.supplier_product.category !== categoryFilter) continue;
       if (changeFieldFilter !== 'all' && !(d.changes || []).some((c: any) => c.field === changeFieldFilter)) continue;
-      if (search) {
-        const mapping = mappingBySku.get(d.supplier_product.supplier_sku);
-        const internalName = mapping?.internal_variant?.name || mapping?.internal_product?.name || '';
-        const haystack = `${d.supplier_product.name || ''} ${d.supplier_product.supplier_sku || ''} ${internalName}`.toLowerCase();
-        if (!haystack.includes(search)) continue;
-      }
+        if (searchTerms.length > 0) {
+          const mapping = (d.matched_mapping_id ? mappingById.get(d.matched_mapping_id) : undefined)
+            || mappingBySku.get(String(d.supplier_product.supplier_sku ?? '').trim());
+          const internalName = mapping?.internal_variant?.name || mapping?.internal_product?.name || '';
+          const haystack = normalizeNameForCompare(`${d.supplier_product.name || ''} ${d.supplier_product.supplier_sku || ''} ${mapping?.vendor_product_name || ''} ${internalName}`).toLowerCase();
+          if (!searchTerms.every(term => haystack.includes(term))) continue;
+        }
       out.push(i);
     }
     return out;
-  }, [diffs, actionFilter, categoryFilter, changeFieldFilter, skippedIndices, deferredSearchText, mappingBySku]);
+  }, [diffs, actionFilter, categoryFilter, changeFieldFilter, skippedIndices, deferredSearchText, mappingBySku, mappingById]);
 
   // 分類計數直接從 filteredIndices 衍生，避免第二次 O(n*m) 掃描
   const categories = useMemo(() => {
@@ -809,7 +821,8 @@ export function SupplierProductDiffDialog({
                                 {diff.supplier_product.supplier_sku}
                               </span>
                               {(() => {
-                                const mapping = mappings?.find(m => m.vendor_product_id === diff.supplier_product.supplier_sku);
+                                const mapping = (diff.matched_mapping_id ? mappingById.get(diff.matched_mapping_id) : undefined)
+                                  || mappingBySku.get(String(diff.supplier_product.supplier_sku ?? '').trim());
                                 if (!mapping) return null;
                                 const displayName = mapping.internal_variant?.name || mapping.internal_product?.name || '未知';
                                 return (
@@ -907,14 +920,12 @@ export function SupplierProductDiffDialog({
     <Dialog open={selectorOpen} onOpenChange={(open) => { if (!open) handleAssignClose(); }}>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>
-            指派內部產品
-            {assigningIdx !== null && diffs[assigningIdx] && (
-              <span className="text-sm font-normal text-muted-foreground ml-2">
-                ({diffs[assigningIdx].supplier_product.name?.substring(0, 40)})
-              </span>
-            )}
-          </DialogTitle>
+          <DialogTitle>指派內部產品</DialogTitle>
+          {assigningIdx !== null && diffs[assigningIdx] && (
+            <p className="text-base font-medium text-foreground mt-1 break-words">
+              {diffs[assigningIdx].supplier_product.name}
+            </p>
+          )}
           <DialogDescription>
             搜尋並選擇系統內的產品與變體，建立與廠商代號的連結對照關係。
           </DialogDescription>

@@ -80,19 +80,19 @@ export function OrderListHeader({
         icon={<ClipboardList className="h-5 w-5" />}
         actions={
           <>
-            <Button onClick={() => navigate(`/admin/orders/checkout${window.location.search}`)} size="sm" variant="outline">
-              <PlusCircle className="mr-2 h-4 w-4" /> 建立新單據
+            <Button onClick={() => navigate(`/admin/orders/checkout${window.location.search}`)} size="sm" variant="outline" aria-label="建立新單據">
+              <PlusCircle className="h-4 w-4 sm:mr-2" /> <span className="hidden sm:inline">建立新單據</span>
             </Button>
-            <Button onClick={onExportCSV} variant="outline" size="sm">
-              <FileText className="mr-2 h-4 w-4" /> 匯出 CSV
+            <Button onClick={onExportCSV} variant="outline" size="sm" aria-label="匯出 CSV">
+              <FileText className="h-4 w-4 sm:mr-2" /> <span className="hidden sm:inline">匯出 CSV</span>
             </Button>
             {!isRep && onImportOrders && (
-              <Button onClick={onImportOrders} variant="outline" size="sm">
-                <FileUp className="mr-2 h-4 w-4" /> 匯入
+              <Button onClick={onImportOrders} variant="outline" size="sm" aria-label="匯入">
+                <FileUp className="h-4 w-4 sm:mr-2" /> <span className="hidden sm:inline">匯入</span>
               </Button>
             )}
-            <Button onClick={onSync} variant="outline" size="sm" disabled={syncPending}>
-              <Package className="mr-2 h-4 w-4" /> 同步舊訂單狀態
+            <Button onClick={onSync} variant="outline" size="sm" disabled={syncPending} aria-label="同步舊訂單狀態">
+              <Package className="h-4 w-4 sm:mr-2" /> <span className="hidden sm:inline">同步舊訂單狀態</span>
             </Button>
           </>
         }

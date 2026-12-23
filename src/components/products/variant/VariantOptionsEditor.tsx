@@ -25,6 +25,7 @@ import {
 import {
   SortableContext,
   verticalListSortingStrategy,
+  horizontalListSortingStrategy,
   arrayMove,
   useSortable,
 } from '@dnd-kit/sortable';
@@ -44,6 +45,44 @@ import {
 
 import type { VariantOptionsEditorProps } from './variantOptionsEditorTypes';
 export type { VariantOptionsEditorProps };
+
+function SortableExtraValuePill({
+  id,
+  value,
+  onRemove,
+}: {
+  id: string;
+  value: { id: string; label: string; value: string; hexCode: string };
+  onRemove: () => void;
+}) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    zIndex: isDragging ? 50 : undefined,
+    opacity: isDragging ? 0.5 : 1,
+  };
+  return (
+    <Badge
+      ref={setNodeRef}
+      style={style}
+      variant="outline"
+      className="flex items-center gap-1 pr-1 pl-2 h-6 cursor-grab active:cursor-grabbing touch-none"
+    >
+      <GripVertical className="h-3 w-3 opacity-40 shrink-0" {...attributes} {...listeners} />
+      <span
+        className="w-4 h-4 rounded border shrink-0"
+        style={{ backgroundColor: value.hexCode || 'transparent' }}
+      />
+      {value.label || value.value}
+      <X
+        className="h-3 w-3 cursor-pointer hover:bg-black/10 rounded-full shrink-0"
+        onClick={(e) => { e.stopPropagation(); onRemove(); }}
+        onPointerDown={(e) => e.stopPropagation()}
+      />
+    </Badge>
+  );
+}
 
 function SortableGroupCard({
   id,
@@ -91,6 +130,23 @@ export function VariantOptionsEditor({
     const newIndex = groups.findIndex(g => g.id === over.id);
     if (oldIndex < 0 || newIndex < 0) return;
     onChange(arrayMove(groups, oldIndex, newIndex));
+  };
+
+  const handleExtraValuesDragEnd = (groupId: string, event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    onChange(
+      groups.map(g => {
+        if (g.id !== groupId) return g;
+        const nonLibrary = g.values.filter(v => !findLibraryColor(libraryColors, v));
+        const selected = g.values.filter(v => !!findLibraryColor(libraryColors, v));
+        const oldIndex = nonLibrary.findIndex(v => v.id === active.id);
+        const newIndex = nonLibrary.findIndex(v => v.id === over.id);
+        if (oldIndex < 0 || newIndex < 0) return g;
+        const reordered = arrayMove(nonLibrary, oldIndex, newIndex);
+        return { ...g, values: [...reordered, ...selected] };
+      })
+    );
   };
 
   useEffect(() => {
@@ -347,25 +403,20 @@ export function VariantOptionsEditor({
             />
 
             {isColorGroup && extraValues.length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
-                {extraValues.map(v => (
-                  <Badge
-                    key={v.id}
-                    variant="outline"
-                    className="flex items-center gap-1 pr-1 pl-2 h-6"
-                    style={{
-                      backgroundColor: v.hexCode || 'transparent',
-                      color: v.hexCode ? getContrastColor(v.hexCode) : 'inherit',
-                    }}
-                  >
-                    {v.label || v.value}
-                    <X
-                      className="h-3 w-3 cursor-pointer hover:bg-black/10 rounded-full"
-                      onClick={() => removeValue(group.id, v.id)}
-                    />
-                  </Badge>
-                ))}
-              </div>
+              <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={(e) => handleExtraValuesDragEnd(group.id, e)}>
+                <SortableContext items={extraValues.map(v => v.id)} strategy={horizontalListSortingStrategy}>
+                  <div className="flex flex-wrap gap-1.5">
+                    {extraValues.map(v => (
+                      <SortableExtraValuePill
+                        key={v.id}
+                        id={v.id}
+                        value={v}
+                        onRemove={() => removeValue(group.id, v.id)}
+                      />
+                    ))}
+                  </div>
+                </SortableContext>
+              </DndContext>
             )}
 
             {!isColorGroup && (

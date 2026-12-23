@@ -117,7 +117,7 @@ export function ShippingPoolGroups({
                     <SortableHead field="quantity" className="text-right">出貨數量</SortableHead>
                     <SortableHead field="unit_price" className="text-right">單價</SortableHead>
                     <SortableHead field="subtotal" className="text-right">小計</SortableHead>
-                    <SortableHead field="created_at">加入時間</SortableHead>
+                    <SortableHead field="created_at" className="hidden md:table-cell">加入時間</SortableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -156,7 +156,7 @@ export function ShippingPoolGroups({
                           <TableCell className={`text-right font-medium ${(item.order_item?.line_type === 'return' || item.order_item?.line_type === 'defective') ? 'text-red-600' : ''}`}>
                             {formatCurrency(((item.order_item?.line_type === 'return' || item.order_item?.line_type === 'defective') ? -1 : 1) * item.quantity * (item.order_item?.unit_price || 0))}
                           </TableCell>
-                          <TableCell className="text-muted-foreground">
+                          <TableCell className="text-muted-foreground hidden md:table-cell">
                             {format(new Date(item.created_at), "MM/dd HH:mm")}
                           </TableCell>
                         </SortablePoolRow>

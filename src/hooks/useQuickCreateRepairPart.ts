@@ -50,7 +50,7 @@ export function useQuickCreateRepairPart() {
         p_variants: input.variants && input.variants.length > 0 ? input.variants : null,
       });
       if (error) throw error;
-      const result = data as { ok?: boolean; reason?: string; partId?: string; productId?: string | null; variantId?: string | null; name?: string } | null;
+      const result = data as { ok?: boolean; reason?: string; partId?: string; productId?: string | null; variantId?: string | null; name?: string; specWarning?: string | null; default_unit_cost?: number; default_unit_price?: number } | null;
       if (result && result.ok === false) {
         throw new Error(result.reason || '建立失敗');
       }
@@ -58,10 +58,21 @@ export function useQuickCreateRepairPart() {
       queryClient.invalidateQueries({ queryKey: ['repair-parts-catalog'] });
       queryClient.invalidateQueries({ queryKey: ['repair-part-product-options'] });
 
-      return { partId: result?.partId, productId: result?.productId, variantId: result?.variantId, name: result?.name || input.name.trim() };
+      return {
+        partId: result?.partId,
+        productId: result?.productId,
+        variantId: result?.variantId,
+        name: result?.name || input.name.trim(),
+        specWarning: result?.specWarning || null,
+        defaultUnitCost: result?.default_unit_cost ?? input.default_unit_cost ?? 0,
+        defaultUnitPrice: result?.default_unit_price ?? input.default_unit_price ?? 0,
+      };
     },
     onSuccess: (result) => {
       toast.success('零件已建立' + (result.productId ? '，庫存商品已同步建立' : ''));
+      if (result.specWarning) {
+        toast.warning('規格同步失敗：' + result.specWarning);
+      }
     },
     onError: (err: any) => toast.error('建立失敗：' + getErrorMessage(err)),
   });

@@ -2,6 +2,7 @@ export interface TriggerDef {
   id: string;
   triggerValue: string;
   targetSpec: string;
+  targetSpecId?: string;
   relationType: 'visibility' | 'quantity';
 }
 

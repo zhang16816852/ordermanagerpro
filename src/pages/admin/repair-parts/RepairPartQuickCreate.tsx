@@ -37,6 +37,7 @@ import { useQuickCreateRepairPart } from '@/hooks/useQuickCreateRepairPart';
 import { useRepairParts, useRepairPartMutations } from '@/hooks/useRepairParts';
 import { useSpecStore } from '@/store/useSpecStore';
 import { useCategorySpecs } from '@/hooks/useCategorySpecs';
+import { useRepairPartCategories } from '@/hooks/useRepairPartCategories';
 
 import { TriggerDef, SpecDef, CategoryDef } from "./repairQuickCreateTypes";
 
@@ -56,7 +57,7 @@ export default function QuickCreatePrototype({ onCreated, onSaved, editingId: ed
   const { updateMutation } = useRepairPartMutations();
   const editingPart = isEdit ? parts.find(p => p.id === editingId) || null : null;
 
-  const { refreshIfStale, specDefinitions } = useSpecStore();
+  const { refreshIfStale, forceRefreshSpecs, specMap } = useSpecStore();
   const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>([]);
 
   // 載入全域 spec engine
@@ -64,39 +65,37 @@ export default function QuickCreatePrototype({ onCreated, onSaved, editingId: ed
     refreshIfStale(false);
   }, [refreshIfStale]);
 
+  // 維修零件分類（只顯示 is_repair_part = true 的分類）
+  const { categories: repairCategoriesRaw, isLoading: categoriesLoading } = useRepairPartCategories();
+  const repairCategories = useMemo(
+    () =>
+      (repairCategoriesRaw || []).map((c: any) => ({
+        id: c.id,
+        name: c.name,
+        specs: [] as SpecDef[],
+      })),
+    [repairCategoriesRaw],
+  );
+
+  // 全域 spec definitions（原始唯讀來源）
   const { data: globalSpecs } = useCategorySpecs(selectedCategoryIds, {
     includeAncestors: true,
     includeTriggerDownstream: true,
   });
 
-  // 將全域 categories 轉為 repairCategories 格式（供 UI 顯示）
-  const { categories: allCategories, fetchCategories } = useSpecStore();
-  useEffect(() => { fetchCategories(); }, [fetchCategories]);
-  const repairCategories = (allCategories || []).map((c: any) => ({
-    id: c.id,
-    name: c.name,
-    specs: [] as SpecDef[],
-  }));
-
-  // 全域 spec definitions → SpecDef 格式
-  const dbSpecs = (globalSpecs || []).map((s: any) => ({
-    id: s.id,
-    name: s.name,
-    options: s.options || [],
-    required: s.required || false,
-    triggers: (s.triggers || []).map((t: any) => ({
-      id: t.id,
-      triggerValue: t.triggerValue || t.on_value || '',
-      targetSpec: t.targetSpec || t.target_spec || '',
-      relationType: t.relationType || t.relation_type || 'visibility',
-    })),
-  }));
-  const [specDefs, setSpecDefs] = useState<SpecDef[]>([]);
+  // 規格值（統一以 spec.id 為 key）與本地編輯 overlay（避免被 DB 重繪覆蓋）
   const [specValues, setSpecValues] = useState<Record<string, string[]>>({});
   const [specValueOrder, setSpecValueOrder] = useState<Record<string, string[]>>({});
   const [specOrder, setSpecOrder] = useState<string[]>([]);
   const [newSpecName, setNewSpecName] = useState('');
   const [newOptionInputs, setNewOptionInputs] = useState<Record<string, string>>({});
+  const [customSpecs, setCustomSpecs] = useState<SpecDef[]>([]);
+  const [removedSpecIds, setRemovedSpecIds] = useState<string[]>([]);
+  const [renamedSpecNames, setRenamedSpecNames] = useState<Record<string, string>>({});
+  const [customOptions, setCustomOptions] = useState<Record<string, string[]>>({});
+  const [removedOptions, setRemovedOptions] = useState<Record<string, string[]>>({});
+  const [addedTriggers, setAddedTriggers] = useState<Record<string, TriggerDef[]>>({});
+  const [removedTriggerIds, setRemovedTriggerIds] = useState<Record<string, string[]>>({});
   const [editingSpecId, setEditingSpecId] = useState<string | null>(null);
   const [editingSpecName, setEditingSpecName] = useState('');
   const [customInput, setCustomInput] = useState<Record<string, string>>({});
@@ -111,7 +110,6 @@ export default function QuickCreatePrototype({ onCreated, onSaved, editingId: ed
   const [defaultPrice, setDefaultPrice] = useState(0);
   const [version, setVersion] = useState('');
   const [versionInput, setVersionInput] = useState('');
-  const [loadedSpecValues, setLoadedSpecValues] = useState<Record<string, string[]> | null>(null);
   const [createProduct, setCreateProduct] = useState(true);
   const [variantSpecs, setVariantSpecs] = useState('');
   // 多變體 option group 管理
@@ -146,31 +144,35 @@ export default function QuickCreatePrototype({ onCreated, onSaved, editingId: ed
       spec_label: l.spec_label || null,
       is_default: !!l.is_default,
     })));
-    if (editingPart.device_model_id) setSelectedCategoryIds([]); // keep simple
 
-    // 編輯模式：載入分類與規格
+    // 編輯模式：載入分類與規格（使用 cancelled 避免快速切換時舊回應覆寫）
+    let cancelled = false;
     const productId = editingPart.links && editingPart.links.length > 0 ? editingPart.links[0].product_id : null;
     if (productId) {
       (async () => {
         try {
-          const { data: catLinks } = await (supabase as any).from('product_category_links').select('category_id').eq('product_id', productId);
+          const [{ data: catLinks }, { data: specRows }] = await Promise.all([
+            (supabase as any).from('product_category_links').select('category_id').eq('product_id', productId),
+            (supabase as any).from('entity_spec_values').select('spec_id, value').eq('entity_id', productId).eq('entity_type', 'product').is('deleted_at', null),
+          ]);
+          if (cancelled) return;
           const catIds = (catLinks || []).map((c: any) => c.category_id);
           if (catIds.length > 0) setSelectedCategoryIds(catIds);
-          const { data: specRows } = await (supabase as any).from('entity_spec_values').select('spec_id, value, spec:spec_id(name)').eq('entity_id', productId).eq('entity_type', 'product').is('deleted_at', null);
           const sv: Record<string, string[]> = {};
           (specRows || []).forEach((r: any) => {
+            if (!r.spec_id || r.value === null || r.value === undefined) return;
             const v = r.value;
-            const name = r.spec?.name;
-            if (name) sv[name] = Array.isArray(v) ? v.map(String) : [String(v)];
+            sv[r.spec_id] = Array.isArray(v) ? v.map(String) : [String(v)];
           });
-          setLoadedSpecValues(sv);
+          setSpecValues(sv);
         } catch (e) {
           console.warn('載入編輯資料失敗', e);
         }
       })();
     } else {
-      setLoadedSpecValues({});
+      setSpecValues({});
     }
+    return () => { cancelled = true; };
   }, [editingPart]);
 
   const selectedCategories = useMemo(
@@ -178,56 +180,112 @@ export default function QuickCreatePrototype({ onCreated, onSaved, editingId: ed
     [selectedCategoryIds, repairCategories],
   );
 
-  useEffect(() => {
-    if (dbSpecs.length === 0) {
-      setSpecDefs([]);
-      setSpecOrder([]);
-      setSpecValues({});
-      return;
-    }
-    // Use real DB specs
-    const result: SpecDef[] = dbSpecs.map(s => ({
-      id: s.id,
-      name: s.name,
-      options: s.options || [],
-      required: s.required || false,
-      triggers: s.triggers || [],
-    }));
-    setSpecDefs(result);
-    setSpecOrder(result.map(s => s.id));
-    if (isEdit && loadedSpecValues) {
-      const sv: Record<string, string[]> = {};
-      result.forEach(s => {
-        if (loadedSpecValues[s.name]) sv[s.id] = loadedSpecValues[s.name];
+  // 純計算：由 DB globalSpecs + 本地 overlay + customSpecs 組合，無 useEffect 迴圈
+  const allSpecDefs = useMemo<SpecDef[]>(() => {
+    const removedSet = new Set(removedSpecIds);
+    const resolveSpecName = (idOrName: string) =>
+      renamedSpecNames[idOrName] ||
+      customSpecs.find(cs => cs.id === idOrName)?.name ||
+      specMap.get(idOrName)?.name ||
+      idOrName;
+
+    const buildOptions = (specId: string, baseOptions: string[]) => {
+      const removedOptSet = new Set(removedOptions[specId] || []);
+      const merged = [...baseOptions, ...(customOptions[specId] || [])];
+      const unique: string[] = [];
+      for (const opt of merged) {
+        if (!removedOptSet.has(opt) && !unique.includes(opt)) unique.push(opt);
+      }
+      return unique;
+    };
+
+    const buildTriggers = (specId: string, baseTriggers: TriggerDef[]) => {
+      const removedTrigSet = new Set(removedTriggerIds[specId] || []);
+      const extra = addedTriggers[specId] || [];
+      return [...baseTriggers, ...extra]
+        .filter(t => !removedTrigSet.has(t.id))
+        .map(t => ({
+          ...t,
+          targetSpec: t.targetSpecId ? resolveSpecName(t.targetSpecId) : resolveSpecName(t.targetSpec),
+        }));
+    };
+
+    const fromDb: SpecDef[] = (globalSpecs || [])
+      .filter((s: any) => !removedSet.has(s.id))
+      .map((s: any) => {
+        const rawTriggers = (s.logicConfig?.triggers || s.logic_config?.triggers || []) as any[];
+        const flattened: TriggerDef[] = rawTriggers.flatMap((t: any) => {
+          const targets = Array.isArray(t.targets) ? t.targets : [];
+          return targets
+            .filter((tg: any) => tg && tg.id)
+            .map((tg: any) => {
+              const targetId = String(tg.id);
+              const isQty = t.type === 'quantity' || !!tg.is_quantity_detail;
+              return {
+                id: `${s.id}-${isQty ? 'qty' : 'vis'}-${t.on_value || ''}-${targetId}`,
+                triggerValue: t.on_value || '',
+                targetSpec: resolveSpecName(targetId),
+                targetSpecId: targetId,
+                relationType: isQty ? 'quantity' as const : 'visibility' as const,
+              };
+            });
+        });
+
+        return {
+          id: s.id,
+          name: renamedSpecNames[s.id] || s.name,
+          options: buildOptions(s.id, Array.isArray(s.options) ? s.options : []),
+          required: s.required || false,
+          triggers: buildTriggers(s.id, flattened),
+        };
       });
-      setSpecValues(sv);
-    } else {
-      setSpecValues({});
-    }
-  }, [selectedCategoryIds, dbSpecs, isEdit, loadedSpecValues]);
+
+    const fromCustom: SpecDef[] = customSpecs
+      .filter(s => !removedSet.has(s.id))
+      .map(s => ({
+        ...s,
+        options: buildOptions(s.id, s.options || []),
+        triggers: buildTriggers(s.id, s.triggers || []),
+      }));
+
+    return [...fromDb, ...fromCustom];
+  }, [
+    globalSpecs,
+    customSpecs,
+    removedSpecIds,
+    renamedSpecNames,
+    customOptions,
+    removedOptions,
+    addedTriggers,
+    removedTriggerIds,
+    specMap,
+  ]);
 
   const orderedSpecs = useMemo(() => {
-    if (specOrder.length === 0) return specDefs;
-    const map = new Map(specDefs.map(s => [s.id, s]));
+    if (specOrder.length === 0) return allSpecDefs;
+    const map = new Map(allSpecDefs.map(s => [s.id, s]));
     const ordered = specOrder.map(id => map.get(id)).filter(Boolean) as SpecDef[];
-    specDefs.forEach(s => {
+    allSpecDefs.forEach(s => {
       if (!specOrder.includes(s.id)) ordered.push(s);
     });
     return ordered;
-  }, [specDefs, specOrder]);
+  }, [allSpecDefs, specOrder]);
 
-  // 連動：spec 是否可見，由其他 spec 的 triggers 決定
+  // 連動：spec 是否可見，由其他 spec 的 visibility triggers 決定
   const visibleSpecs = useMemo(() => {
     return orderedSpecs.filter(spec => {
-      // 找出所有指向此 spec 的 triggers
       const incomingTriggers = orderedSpecs.flatMap(s =>
-        s.triggers.filter(t => t.targetSpec === spec.name).map(t => ({ sourceSpec: s.name, trigger: t }))
+        s.triggers
+          .filter(t => {
+            if (t.relationType === 'quantity') return false;
+            if (t.targetSpecId) return t.targetSpecId === spec.id;
+            return t.targetSpec === spec.name || t.targetSpec === spec.id;
+          })
+          .map(t => ({ sourceSpecId: s.id, trigger: t }))
       );
-      // 如果沒有 incoming triggers，永遠顯示（根節點）
       if (incomingTriggers.length === 0) return true;
-      // 如果有 incoming triggers，檢查是否有任何 trigger 的條件滿足
-      return incomingTriggers.some(({ sourceSpec, trigger }) => {
-        const sourceVal = specValues[sourceSpec];
+      return incomingTriggers.some(({ sourceSpecId, trigger }) => {
+        const sourceVal = specValues[sourceSpecId];
         if (!sourceVal || sourceVal.length === 0) return false;
         return sourceVal.includes(trigger.triggerValue);
       });
@@ -245,8 +303,10 @@ export default function QuickCreatePrototype({ onCreated, onSaved, editingId: ed
     const oldIndex = visibleSpecs.findIndex(s => s.id === active.id);
     const newIndex = visibleSpecs.findIndex(s => s.id === over.id);
     if (oldIndex === -1 || newIndex === -1) return;
-    const newOrder = arrayMove(visibleSpecs.map(s => s.id), oldIndex, newIndex);
-    setSpecOrder(newOrder);
+    const reorderedVisible = arrayMove(visibleSpecs.map(s => s.id), oldIndex, newIndex);
+    const visibleSet = new Set(reorderedVisible);
+    const hiddenIds = orderedSpecs.map(s => s.id).filter(id => !visibleSet.has(id));
+    setSpecOrder([...reorderedVisible, ...hiddenIds]);
   };
 
   const toggleCategory = (catId: string) => {
@@ -255,57 +315,69 @@ export default function QuickCreatePrototype({ onCreated, onSaved, editingId: ed
     );
   };
 
-  const toggleSpecValue = (specName: string, value: string) => {
+  const toggleSpecValue = (specId: string, value: string) => {
     setSpecValues(prev => {
       const next = { ...prev };
-      const cur = next[specName] || [];
+      const cur = next[specId] || [];
       if (cur.includes(value)) {
         const filtered = cur.filter(v => v !== value);
-        if (filtered.length > 0) next[specName] = filtered;
-        else delete next[specName];
+        if (filtered.length > 0) next[specId] = filtered;
+        else delete next[specId];
       } else {
-        next[specName] = [...cur, value];
+        next[specId] = [...cur, value];
       }
       return next;
+    });
+  };
+
+  const addOptionToSpec = (specId: string, rawVal: string) => {
+    const trimmed = rawVal.trim();
+    if (!trimmed) return;
+    setRemovedOptions(prev => {
+      const list = prev[specId];
+      if (!list || !list.includes(trimmed)) return prev;
+      return { ...prev, [specId]: list.filter(o => o !== trimmed) };
+    });
+    setCustomOptions(prev => {
+      const cur = prev[specId] || [];
+      if (cur.includes(trimmed)) return prev;
+      return { ...prev, [specId]: [...cur, trimmed] };
     });
   };
 
   const handleUnifiedInput = (spec: SpecDef, val: string) => {
     const trimmed = val.trim();
     if (!trimmed) return;
-    if (!spec.options.includes(trimmed)) {
-      setSpecDefs(prev => prev.map(s => {
-        if (s.id !== spec.id) return s;
-        return { ...s, options: [...s.options, trimmed] };
-      }));
+    if (!(spec.options || []).includes(trimmed)) {
+      addOptionToSpec(spec.id, trimmed);
     }
-    toggleSpecValue(spec.name, trimmed);
+    toggleSpecValue(spec.id, trimmed);
   };
 
   const handleAddOption = (specId: string) => {
     const val = (newOptionInputs[specId] || '').trim();
     if (!val) return;
-    setSpecDefs(prev => prev.map(s => {
-      if (s.id !== specId) return s;
-      if (s.options.includes(val)) return s;
-      return { ...s, options: [...s.options, val] };
-    }));
+    addOptionToSpec(specId, val);
     setNewOptionInputs(prev => ({ ...prev, [specId]: '' }));
   };
 
   const handleRemoveOption = (specId: string, option: string) => {
-    setSpecDefs(prev => prev.map(s => {
-      if (s.id !== specId) return s;
-      return { ...s, options: s.options.filter(o => o !== option) };
+    setCustomOptions(prev => ({
+      ...prev,
+      [specId]: (prev[specId] || []).filter(o => o !== option),
     }));
+    setRemovedOptions(prev => {
+      const cur = prev[specId] || [];
+      if (cur.includes(option)) return prev;
+      return { ...prev, [specId]: [...cur, option] };
+    });
     setSpecValues(prev => {
-      const spec = specDefs.find(s => s.id === specId);
-      if (!spec) return prev;
+      const cur = prev[specId];
+      if (!cur || !cur.includes(option)) return prev;
       const next = { ...prev };
-      const cur = next[spec.name] || [];
       const filtered = cur.filter(v => v !== option);
-      if (filtered.length > 0) next[spec.name] = filtered;
-      else delete next[spec.name];
+      if (filtered.length > 0) next[specId] = filtered;
+      else delete next[specId];
       return next;
     });
   };
@@ -313,82 +385,82 @@ export default function QuickCreatePrototype({ onCreated, onSaved, editingId: ed
   const handleRenameSpec = (specId: string, newName: string) => {
     const trimmed = newName.trim();
     if (!trimmed) return;
-    setSpecDefs(prev => prev.map(s => {
-      if (s.id !== specId) return s;
-      setSpecValues(pv => {
-        const next = { ...pv };
-        if (pv[s.name] && pv[s.name].length > 0) {
-          next[trimmed] = pv[s.name];
-          delete next[s.name];
-        }
-        return next;
-      });
-      setSpecDefs(prev2 => prev2.map(s2 => ({
-        ...s2,
-        triggers: s2.triggers.map(t => t.targetSpec === s.name ? { ...t, targetSpec: trimmed } : t),
-      })));
-      return { ...s, name: trimmed };
-    }));
+    if (customSpecs.some(s => s.id === specId)) {
+      setCustomSpecs(prev => prev.map(s => (s.id === specId ? { ...s, name: trimmed } : s)));
+    } else {
+      setRenamedSpecNames(prev => ({ ...prev, [specId]: trimmed }));
+    }
     setEditingSpecId(null);
   };
 
   const handleAddSpec = () => {
     const name = newSpecName.trim();
     if (!name) return;
+    if (allSpecDefs.some(s => s.name === name)) {
+      toast.error(`規格「${name}」已存在`);
+      return;
+    }
     const newSpec: SpecDef = { id: `new-${Date.now()}`, name, options: [], triggers: [] };
-    setSpecDefs(prev => [...prev, newSpec]);
+    setCustomSpecs(prev => [...prev, newSpec]);
     setSpecOrder(prev => [...prev, newSpec.id]);
     setNewSpecName('');
   };
 
   const handleRemoveSpec = (specId: string) => {
-    const spec = specDefs.find(s => s.id === specId);
-    if (!spec) return;
-    setSpecDefs(prev => prev.filter(s => s.id !== specId));
+    if (customSpecs.some(s => s.id === specId)) {
+      setCustomSpecs(prev => prev.filter(s => s.id !== specId));
+    } else {
+      setRemovedSpecIds(prev => (prev.includes(specId) ? prev : [...prev, specId]));
+    }
     setSpecOrder(prev => prev.filter(id => id !== specId));
     setSpecValues(prev => {
+      if (!(specId in prev)) return prev;
       const next = { ...prev };
-      delete next[spec.name];
+      delete next[specId];
       return next;
     });
-    setSpecDefs(prev => prev.map(s => ({
-      ...s,
-      triggers: s.triggers.filter(t => t.targetSpec !== spec.name),
-    })));
   };
 
   const handleAddTrigger = (sourceSpecId: string) => {
     const state = newTriggerState[sourceSpecId] || { triggerValue: '', targetSpec: '', relationType: 'visibility' as const };
     if (!state.triggerValue || !state.targetSpec) return;
-    setSpecDefs(prev => prev.map(s => {
-      if (s.id !== sourceSpecId) return s;
-      const newTrigger: TriggerDef = {
-        id: `trig-${Date.now()}`,
-        triggerValue: state.triggerValue,
-        targetSpec: state.targetSpec,
-        relationType: state.relationType,
-      };
-      return { ...s, triggers: [...s.triggers, newTrigger] };
+    const targetDef = allSpecDefs.find(s => s.id === state.targetSpec || s.name === state.targetSpec);
+    const newTrigger: TriggerDef = {
+      id: `trig-${Date.now()}`,
+      triggerValue: state.triggerValue,
+      targetSpec: targetDef ? targetDef.name : state.targetSpec,
+      targetSpecId: targetDef ? targetDef.id : undefined,
+      relationType: state.relationType,
+    };
+    setAddedTriggers(prev => ({
+      ...prev,
+      [sourceSpecId]: [...(prev[sourceSpecId] || []), newTrigger],
     }));
     setNewTriggerState(prev => ({ ...prev, [sourceSpecId]: { triggerValue: '', targetSpec: '', relationType: 'visibility' } }));
   };
 
   const handleRemoveTrigger = (sourceSpecId: string, triggerId: string) => {
-    setSpecDefs(prev => prev.map(s => {
-      if (s.id !== sourceSpecId) return s;
-      return { ...s, triggers: s.triggers.filter(t => t.id !== triggerId) };
-    }));
+    setAddedTriggers(prev => {
+      const list = prev[sourceSpecId];
+      if (!list) return prev;
+      return { ...prev, [sourceSpecId]: list.filter(t => t.id !== triggerId) };
+    });
+    setRemovedTriggerIds(prev => {
+      const list = prev[sourceSpecId] || [];
+      if (list.includes(triggerId)) return prev;
+      return { ...prev, [sourceSpecId]: [...list, triggerId] };
+    });
   };
 
-  const handleTagDragEnd = (specName: string, event: DragEndEvent) => {
+  const handleTagDragEnd = (specId: string, event: DragEndEvent) => {
     const { active, over } = event;
     if (!over || active.id === over.id) return;
-    const vals = specValues[specName] || [];
+    const vals = specValues[specId] || [];
     const oldIndex = vals.indexOf(active.id as string);
     const newIndex = vals.indexOf(over.id as string);
     if (oldIndex === -1 || newIndex === -1) return;
     const newOrder = arrayMove(vals, oldIndex, newIndex);
-    setSpecValues(prev => ({ ...prev, [specName]: newOrder }));
+    setSpecValues(prev => ({ ...prev, [specId]: newOrder }));
   };
 
   const autoName = useMemo(() => {
@@ -404,13 +476,103 @@ export default function QuickCreatePrototype({ onCreated, onSaved, editingId: ed
       parts.push(`(${version.trim()})`);
     }
     visibleSpecs.forEach(s => {
-      const v = specValues[s.name];
+      const v = specValues[s.id];
       if (v && v.length > 0) parts.push(v.join('、'));
     });
     return parts.join(' - ');
-  }, [deviceModelIds, models, selectedCategories, visibleSpecs, specValues, version]);
+  }, [deviceModelIds, models, visibleSpecs, specValues, version]);
 
   const displayName = nameAuto ? autoName : nameOverride;
+
+  // 將本地新建規格 / 新增選項同步回 specification_definitions 與 category_spec_links，並回傳 localId → realId 映射
+  const ensureCustomSpecsAndOptions = useCallback(async (categoryIds: string[]) => {
+    const db = supabase as any;
+    const idMap: Record<string, string> = {};
+    let didChange = false;
+
+    for (const spec of allSpecDefs) {
+      const isCustom = spec.id.startsWith('new-');
+      const hasValue = (specValues[spec.id] || []).length > 0;
+      const addedOpts = customOptions[spec.id] || [];
+
+      if (isCustom) {
+        if (!hasValue && addedOpts.length === 0) continue;
+        const { data: existingDef } = await db
+          .from('specification_definitions')
+          .select('id, options')
+          .eq('name', spec.name)
+          .limit(1)
+          .maybeSingle();
+
+        let realId = existingDef?.id as string | undefined;
+        if (!realId) {
+          const { data: inserted, error: insertErr } = await db
+            .from('specification_definitions')
+            .insert({
+              name: spec.name,
+              type: 'text',
+              expected_type: 'string',
+              version: 1,
+              options: spec.options || [],
+              sort_order: 0,
+            })
+            .select('id')
+            .single();
+          if (insertErr) {
+            console.warn('建立規格定義失敗:', spec.name, insertErr);
+            continue;
+          }
+          realId = inserted?.id;
+          didChange = true;
+        } else if (addedOpts.length > 0) {
+          const baseOpts = Array.isArray(existingDef?.options) ? existingDef.options : [];
+          const merged = [...new Set([...baseOpts, ...addedOpts])];
+          if (merged.length > baseOpts.length) {
+            await db.from('specification_definitions').update({ options: merged }).eq('id', realId);
+            didChange = true;
+          }
+        }
+
+        if (realId) {
+          idMap[spec.id] = realId;
+          if (categoryIds.length > 0) {
+            const links = categoryIds.map(cid => ({
+              category_id: cid,
+              spec_id: realId,
+              required: false,
+              sort_order: 0,
+            }));
+            const { error: linkErr } = await db
+              .from('category_spec_links')
+              .upsert(links, { onConflict: 'category_id,spec_id' });
+            if (linkErr) console.warn('建立分類規格連結失敗:', linkErr);
+            else didChange = true;
+          }
+        }
+      } else if (addedOpts.length > 0) {
+        const { data: existingDef } = await db
+          .from('specification_definitions')
+          .select('options')
+          .eq('id', spec.id)
+          .maybeSingle();
+        const baseOpts = Array.isArray(existingDef?.options) ? existingDef.options : [];
+        const merged = [...new Set([...baseOpts, ...addedOpts])];
+        if (merged.length > baseOpts.length) {
+          const { error: optErr } = await db
+            .from('specification_definitions')
+            .update({ options: merged })
+            .eq('id', spec.id);
+          if (optErr) console.warn('更新規格選項失敗:', spec.name, optErr);
+          else didChange = true;
+        }
+      }
+    }
+
+    if (didChange) {
+      await forceRefreshSpecs();
+    }
+    return idMap;
+  }, [allSpecDefs, specValues, customOptions, forceRefreshSpecs]);
 
   return (
     <div className="min-h-screen bg-background">
@@ -474,11 +636,9 @@ export default function QuickCreatePrototype({ onCreated, onSaved, editingId: ed
                 <SortableContext items={visibleSpecs.map(s => s.id)} strategy={verticalListSortingStrategy}>
                   <div className="space-y-3">
                     {visibleSpecs.map(spec => {
-                      const selectedVals = specValues[spec.name] || [];
-                      const customVal = customInput[spec.name] || '';
+                      const selectedVals = specValues[spec.id] || [];
                       const isEditing = editingSpecId === spec.id;
-                      const trigState = newTriggerState[spec.id] || { triggerValue: '', targetSpec: '', relationType: 'visibility' as const };
-                      const specNames = specDefs.map(s => s.name).filter(n => n !== spec.name);
+                      const currentInput = customInput[spec.id] || '';
                       return (
                         <SortableSpecField key={spec.id} id={spec.id}>
                           {/* 抬頭 */}
@@ -520,11 +680,11 @@ export default function QuickCreatePrototype({ onCreated, onSaved, editingId: ed
 
                           {/* 已選值 tag（可拖曳排序） */}
                           {selectedVals.length > 0 && (
-                            <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={(e) => handleTagDragEnd(spec.name, e)}>
+                            <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={(e) => handleTagDragEnd(spec.id, e)}>
                               <SortableContext items={selectedVals} strategy={horizontalListSortingStrategy}>
                                 <div className="flex flex-wrap gap-1.5 mb-2">
                                   {selectedVals.map(v => (
-                                    <SortableSelectedTag key={v} id={v} value={v} onRemove={() => toggleSpecValue(spec.name, v)} />
+                                    <SortableSelectedTag key={v} id={v} value={v} onRemove={() => toggleSpecValue(spec.id, v)} />
                                   ))}
                                 </div>
                               </SortableContext>
@@ -534,35 +694,35 @@ export default function QuickCreatePrototype({ onCreated, onSaved, editingId: ed
                           {/* Input + 提示框 */}
                           <div className="relative mb-2">
                             <Input
-                              value={customInput[spec.name] || ''}
-                              onChange={(e) => setCustomInput(prev => ({ ...prev, [spec.name]: e.target.value }))}
+                              value={currentInput}
+                              onChange={(e) => setCustomInput(prev => ({ ...prev, [spec.id]: e.target.value }))}
                               onKeyDown={(e) => {
                                 if (e.key === 'Enter') {
                                   e.preventDefault();
-                                  const val = (customInput[spec.name] || '').trim();
+                                  const val = currentInput.trim();
                                   if (!val) return;
                                   if (!spec.options.includes(val)) {
-                                    setSpecDefs(prev => prev.map(s => s.id !== spec.id ? s : { ...s, options: [...s.options, val] }));
+                                    addOptionToSpec(spec.id, val);
                                   }
-                                  toggleSpecValue(spec.name, val);
-                                  setCustomInput(prev => ({ ...prev, [spec.name]: '' }));
+                                  toggleSpecValue(spec.id, val);
+                                  setCustomInput(prev => ({ ...prev, [spec.id]: '' }));
                                 }
                                 if (e.key === 'Tab' && spec.options.length > 0) {
-                                  const sugg = spec.options.filter(o => !(specValues[spec.name] || []).includes(o));
+                                  const sugg = spec.options.filter(o => !selectedVals.includes(o));
                                   if (sugg.length > 0) {
                                     e.preventDefault();
-                                    toggleSpecValue(spec.name, sugg[0]);
-                                    setCustomInput(prev => ({ ...prev, [spec.name]: '' }));
+                                    toggleSpecValue(spec.id, sugg[0]);
+                                    setCustomInput(prev => ({ ...prev, [spec.id]: '' }));
                                   }
                                 }
                               }}
                               placeholder={`輸入或選擇${spec.name}（Enter 新增/選取，Tab 填入建議）`}
                               className="h-8 text-xs w-full"
                             />
-                            {customInput[spec.name]?.trim() && spec.options.filter(o => !(specValues[spec.name] || []).includes(o) && o.toLowerCase().includes((customInput[spec.name] || '').toLowerCase())).length > 0 && (
+                            {currentInput.trim() && (spec.options.some(o => !selectedVals.includes(o) && o.toLowerCase().includes(currentInput.toLowerCase())) || !spec.options.includes(currentInput.trim())) && (
                               <div className="absolute z-50 mt-1 w-full rounded-md border bg-popover shadow-md max-h-40 overflow-auto">
                                 {spec.options
-                                  .filter(o => !(specValues[spec.name] || []).includes(o) && o.toLowerCase().includes((customInput[spec.name] || '').toLowerCase()))
+                                  .filter(o => !selectedVals.includes(o) && o.toLowerCase().includes(currentInput.toLowerCase()))
                                   .slice(0, 8)
                                   .map(o => (
                                     <button
@@ -570,29 +730,25 @@ export default function QuickCreatePrototype({ onCreated, onSaved, editingId: ed
                                       type="button"
                                       className="w-full text-left px-3 py-1.5 text-xs hover:bg-accent"
                                       onMouseDown={() => {
-                                        toggleSpecValue(spec.name, o);
-                                        setCustomInput(prev => ({ ...prev, [spec.name]: '' }));
+                                        toggleSpecValue(spec.id, o);
+                                        setCustomInput(prev => ({ ...prev, [spec.id]: '' }));
                                       }}
                                     >
                                       {o}
                                     </button>
                                   ))}
-                                {!spec.options.includes((customInput[spec.name] || '').trim()) && (
+                                {!spec.options.includes(currentInput.trim()) && (
                                   <button
                                     type="button"
                                     className="w-full text-left px-3 py-1.5 text-xs text-primary hover:bg-accent border-t"
                                     onMouseDown={() => {
-                                      const val = (customInput[spec.name] || '').trim();
-                                      setSpecDefs(prev => prev.map(s => {
-                                        if (s.id !== spec.id) return s;
-                                        if (s.options.includes(val)) return s;
-                                        return { ...s, options: [...s.options, val] };
-                                      }));
-                                      toggleSpecValue(spec.name, val);
-                                      setCustomInput(prev => ({ ...prev, [spec.name]: '' }));
+                                      const val = currentInput.trim();
+                                      addOptionToSpec(spec.id, val);
+                                      toggleSpecValue(spec.id, val);
+                                      setCustomInput(prev => ({ ...prev, [spec.id]: '' }));
                                     }}
                                   >
-                                    + 新增「{(customInput[spec.name] || '').trim()}」為新選項
+                                    + 新增「{currentInput.trim()}」為新選項
                                   </button>
                                 )}
                               </div>
@@ -600,13 +756,13 @@ export default function QuickCreatePrototype({ onCreated, onSaved, editingId: ed
                           </div>
 
                           {/* 預設選項 tag（可點選/刪除，已選的不顯示） */}
-                          {spec.options.filter(o => !(specValues[spec.name] || []).includes(o)).length > 0 && (
+                          {spec.options.filter(o => !selectedVals.includes(o)).length > 0 && (
                             <div className="flex flex-wrap gap-1.5 mb-2">
-                              {spec.options.filter(o => !(specValues[spec.name] || []).includes(o)).map(o => (
+                              {spec.options.filter(o => !selectedVals.includes(o)).map(o => (
                                 <button
                                   key={o}
                                   type="button"
-                                  onClick={() => toggleSpecValue(spec.name, o)}
+                                  onClick={() => toggleSpecValue(spec.id, o)}
                                   className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/40 px-3 py-1 text-xs text-muted-foreground hover:border-primary/50 hover:text-foreground hover:bg-muted transition-colors"
                                 >
                                   <Plus className="h-3 w-3" /> {o}
@@ -677,8 +833,8 @@ export default function QuickCreatePrototype({ onCreated, onSaved, editingId: ed
                                       <SelectValue placeholder="目標規格" />
                                     </SelectTrigger>
                                     <SelectContent>
-                                      {specDefs.filter(s => s.name !== spec.name).map(s => (
-                                        <SelectItem key={s.id} value={s.name}>{s.name}</SelectItem>
+                                      {allSpecDefs.filter(s => s.id !== spec.id).map(s => (
+                                        <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
                                       ))}
                                     </SelectContent>
                                   </Select>
@@ -723,9 +879,12 @@ export default function QuickCreatePrototype({ onCreated, onSaved, editingId: ed
                   value={newSpecName}
                   onChange={(e) => setNewSpecName(e.target.value)}
                   onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAddSpec(); } }}
-                  placeholder="輸入新規格名稱後按 Enter"
+                  placeholder="輸入新規格名稱後按 Enter 或點擊新增"
                   className="h-8 text-xs flex-1"
                 />
+                <Button type="button" variant="outline" size="sm" className="h-8 text-xs shrink-0" onClick={handleAddSpec} disabled={!newSpecName.trim()}>
+                  <Plus className="h-3 w-3 mr-1" /> 新增規格
+                </Button>
               </div>
             </div>
           )}
@@ -962,10 +1121,10 @@ export default function QuickCreatePrototype({ onCreated, onSaved, editingId: ed
                   <p className="text-[11px] text-muted-foreground">規格</p>
                   <div className="space-y-1">
                     {visibleSpecs.map(s => {
-                      const v = specValues[s.name];
+                      const v = specValues[s.id];
                       if (!v || v.length === 0) return null;
                       return (
-                        <div key={s.name} className="text-xs">
+                        <div key={s.id} className="text-xs">
                           <span className="text-muted-foreground">{s.name}：</span>
                           <span className="font-medium">{v.join('、')}</span>
                         </div>
@@ -1009,84 +1168,108 @@ export default function QuickCreatePrototype({ onCreated, onSaved, editingId: ed
                     }
                   }
                   const specValuesObj: Record<string, string[]> = {};
-                  for (const [k, v] of Object.entries(specValues)) {
-                    if (v && v.length > 0) specValuesObj[k] = v;
+                  for (const spec of allSpecDefs) {
+                    const v = specValues[spec.id];
+                    if (v && v.length > 0) specValuesObj[spec.name] = v;
                   }
                   if (isEdit && editingId) {
-                     updateMutation.mutate({
-                       id: editingId,
-                       input: {
-                         device_model_id: deviceModelIds.length > 0 ? deviceModelIds[0] : null,
-                         name: displayName,
-                         description: null,
-                         supplier_id: null,
-                         default_unit_cost: defaultCost,
-                         default_unit_price: defaultPrice,
-                         is_active: true,
-                         sort_order: editingPart?.sort_order || 0,
-                         version: version || null,
-                          links: editLinks,
-                       },
-                       keepIds: editLinks.map(l => l.id).filter(Boolean) as string[],
-                       deviceModelIds: deviceModelIds,
-                     }, {
-                       onSuccess: async () => {
-                          const productId = editingPart?.links?.[0]?.product_id;
-                          if (productId && selectedCategoryIds.length > 0) {
-                            const specData: Record<string, any> = {};
-                            for (const [specId, values] of Object.entries(specValues)) {
-                              const specDef = specDefs.find(s => s.id === specId);
-                              if (specDef && values && (values as string[]).length > 0) {
-                                const v = values as string[];
-                                specData[specDef.name] = v.length === 1 ? v[0] : v;
+                    updateMutation.mutate({
+                      id: editingId,
+                      input: {
+                        device_model_id: deviceModelIds.length > 0 ? deviceModelIds[0] : null,
+                        name: displayName,
+                        description: null,
+                        supplier_id: null,
+                        default_unit_cost: defaultCost,
+                        default_unit_price: defaultPrice,
+                        is_active: true,
+                        sort_order: editingPart?.sort_order || 0,
+                        version: version || null,
+                        links: editLinks,
+                      },
+                      keepIds: editLinks.map(l => l.id).filter(Boolean) as string[],
+                      deviceModelIds: deviceModelIds,
+                    }, {
+                      onSuccess: async () => {
+                        const productId = editLinks[0]?.product_id || editingPart?.links?.[0]?.product_id;
+                        if (productId && selectedCategoryIds.length > 0) {
+                          try {
+                            const idMap = await ensureCustomSpecsAndOptions(selectedCategoryIds);
+                            const specArray: any[] = [];
+                            let orderIdx = 0;
+                            for (const spec of orderedSpecs) {
+                              const vals = specValues[spec.id];
+                              if (!vals || vals.length === 0) continue;
+                              const realId = idMap[spec.id] || (spec.id.startsWith('new-') ? null : spec.id);
+                              if (!realId) continue;
+                              specArray.push({
+                                spec_id: realId,
+                                parent_id: null,
+                                instance_uuid: realId,
+                                value: vals.length === 1 ? vals[0] : vals,
+                                display_order: orderIdx++,
+                              });
+                            }
+                            if (specArray.length > 0) {
+                              const { error: specError } = await (supabase as any).rpc('sync_product_specs_v6', {
+                                p_entity_id: productId,
+                                p_entity_type: 'product',
+                                p_category_id: selectedCategoryIds[0],
+                                p_new_data: specArray,
+                              });
+                              if (specError) {
+                                console.warn('Spec sync error:', specError);
+                                toast.warning('零件已儲存，但規格同步失敗：' + specError.message);
                               }
                             }
-                            if (Object.keys(specData).length > 0) {
-                              try {
-                                await (supabase as any).rpc('sync_product_specs_v6', {
-                                  p_entity_id: productId,
-                                  p_entity_type: 'product',
-                                  p_category_id: selectedCategoryIds[0],
-                                  p_new_data: specData,
-                                });
-                              } catch (e) {
-                                console.warn('Spec sync warning:', e);
-                              }
-                            }
+                          } catch (e: any) {
+                            console.warn('Spec sync warning:', e);
+                            toast.warning('零件已儲存，但規格同步失敗');
                           }
-                          onSaved?.();
-                        },
-                     });
-                   } else {
-                     createMutation.mutate({
-                    device_model_id: deviceModelIds.length > 0 ? deviceModelIds[0] : null,
-                    name: displayName,
-                    description: null,
-                    supplier_id: null,
-                    default_unit_cost: defaultCost,
-                    default_unit_price: defaultPrice,
-                    is_active: true,
-                    sort_order: 0,
-                    version: version || null,
-                    category_ids: selectedCategoryIds,
-                    spec_values: specValuesObj,
-                    create_product: createProduct,
-                     links: createLinks,
-                     variants: createProduct && optionGroups.some(g => g.values.length > 0) ? (() => {
-                       const groups = optionGroups.filter(g => g.values.length > 0);
-                       if (groups.length === 0) return null;
-                       let combos: string[][] = [[]];
-                       for (const g of groups) {
-                         const next: string[][] = [];
-                         for (const c of combos) for (const v of g.values) next.push([...c, v]);
-                         combos.splice(0, combos.length, ...next);
-                       }
-                       return combos.map((combo, i) => ({ name: displayName + ' - ' + combo.join(' / '), spec_label: combo.join(' / '), is_default: i === 0 }));
-                     })() : null,
-                  }, {
-                    onSuccess: (result: any) => { onCreated?.(result); onSaved?.(); },
-                  });
-                   }
+                        }
+                        onSaved?.();
+                      },
+                    });
+                  } else {
+                    if (selectedCategoryIds.length > 0 && (customSpecs.length > 0 || Object.keys(customOptions).length > 0)) {
+                      try {
+                        await ensureCustomSpecsAndOptions(selectedCategoryIds);
+                      } catch (e) {
+                        console.warn('同步自訂規格/選項警告:', e);
+                      }
+                    }
+                    createMutation.mutate({
+                      device_model_id: deviceModelIds.length > 0 ? deviceModelIds[0] : null,
+                      name: displayName,
+                      description: null,
+                      supplier_id: null,
+                      default_unit_cost: defaultCost,
+                      default_unit_price: defaultPrice,
+                      is_active: true,
+                      sort_order: 0,
+                      version: version || null,
+                      category_ids: selectedCategoryIds,
+                      spec_values: specValuesObj,
+                      create_product: createProduct,
+                      links: createLinks,
+                      variants: createProduct && optionGroups.some(g => g.values.length > 0) ? (() => {
+                        const groups = optionGroups.filter(g => g.values.length > 0);
+                        if (groups.length === 0) return null;
+                        const combos: string[][] = [[]];
+                        for (const g of groups) {
+                          const next: string[][] = [];
+                          for (const c of combos) for (const v of g.values) next.push([...c, v]);
+                          combos.splice(0, combos.length, ...next);
+                        }
+                        return combos.map((combo, i) => ({ name: displayName + ' - ' + combo.join(' / '), spec_label: combo.join(' / '), is_default: i === 0 }));
+                      })() : null,
+                    }, {
+                      onSuccess: (result: any) => {
+                        onCreated?.(result);
+                        onSaved?.();
+                      },
+                    });
+                  }
                 }}
               >
                 { (createMutation.isPending || updateMutation.isPending) ? '儲存中...' : (isEdit ? '儲存零件' : '建立零件（寫入 DB）')}

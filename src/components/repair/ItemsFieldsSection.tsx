@@ -4,10 +4,47 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
-import { Plus, Trash2, Package, Wrench, Truck } from 'lucide-react';
+import { Plus, Trash2, Package, Wrench, Truck, GripVertical } from 'lucide-react';
+import {
+  DndContext,
+  closestCenter,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core';
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 import { RepairPartPicker } from '@/components/repair/RepairPartPicker';
 import { RepairBatchSelect } from '@/components/repair/RepairBatchSelect';
 import { DeviceBlock, RepairBlockItem, BlockUpdateProps, createEmptyBlockItem } from './deviceBlockTypes';
+
+// Sortable item wrapper for drag-and-drop reordering
+function SortableRepairItem({ id, children }: { id: string; children: React.ReactNode }) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.5 : 1,
+  };
+  return (
+    <div ref={setNodeRef} style={style} className="relative">
+      <div {...attributes} {...listeners} className="absolute left-0 top-3 cursor-grab active:cursor-grabbing z-10 hidden md:flex items-center">
+        <GripVertical className="h-4 w-4 text-muted-foreground/50 hover:text-muted-foreground" />
+      </div>
+      <div className="pl-5">
+        {children}
+      </div>
+    </div>
+  );
+}
 
 export interface ItemsFieldsSectionProps extends BlockUpdateProps {
   mode?: 'admin' | 'store';
@@ -15,6 +52,7 @@ export interface ItemsFieldsSectionProps extends BlockUpdateProps {
   onEditPart?: (repairPartId: string) => void;
   onNavigateToPurchase?: () => void;
   onRequestPurchase?: (block: DeviceBlock) => void;
+  onReorder?: (itemIds: string[]) => void;
 }
 
 export function ItemsFieldsSection({
@@ -25,7 +63,27 @@ export function ItemsFieldsSection({
   onEditPart,
   onNavigateToPurchase,
   onRequestPurchase,
+  onReorder,
 }: ItemsFieldsSectionProps) {
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    const oldIndex = block.items.findIndex(i => i.id === active.id);
+    const newIndex = block.items.findIndex(i => i.id === over.id);
+    if (oldIndex === -1 || newIndex === -1) return;
+    const newOrder = arrayMove(block.items.map(i => i.id), oldIndex, newIndex);
+    if (onReorder) {
+      onReorder(newOrder);
+    } else {
+      onChange({ ...block, items: arrayMove(block.items, oldIndex, newIndex) });
+    }
+  };
+
   const updateItem = (itemId: string, field: string, value: any) => {
     onChange({
       ...block,
@@ -47,6 +105,8 @@ export function ItemsFieldsSection({
   const removeItem = (itemId: string) => {
     onChange({ ...block, items: block.items.filter(i => i.id !== itemId) });
   };
+
+  // (SortableItem defined below as separate component)
 
   return (
     <CardContent className="space-y-3">
@@ -86,8 +146,11 @@ export function ItemsFieldsSection({
         </div>
       )}
 
-      {block.items.map((item) => (
-        <div key={item.id} className="space-y-2 p-3 border rounded-lg bg-muted/10 transition-colors hover:border-border/80">
+      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+        <SortableContext items={block.items.map(i => i.id)} strategy={verticalListSortingStrategy}>
+          {block.items.map((item) => (
+            <SortableRepairItem key={item.id} id={item.id}>
+              <div className="space-y-2 p-3 border rounded-lg bg-muted/10 transition-colors hover:border-border/80">
           {/* 第一行：產品名稱(寬) + 數量 + 成本(寬) + 售價(寬) + 操作 */}
           <div className="grid grid-cols-2 md:grid-cols-12 gap-2 items-center">
             {/* 名稱 / 零件材料欄位：極致寬敞，佔 6 欄（Store 佔 8 欄） */}
@@ -267,8 +330,10 @@ export function ItemsFieldsSection({
             )}
           </div>
         </div>
-      ))}
-
+            </SortableRepairItem>
+          ))}
+        </SortableContext>
+      </DndContext>
       {block.items.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
           <div className="flex items-center gap-2">

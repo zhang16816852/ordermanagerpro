@@ -159,7 +159,7 @@ function ValueMapEditor({ rawValues, valueMap, onChange }: ValueMapEditorProps) 
       <div className="space-y-1.5 max-h-40 overflow-y-auto">
         {rawValues.map((raw) => (
           <div key={raw} className="flex items-center gap-2 py-0.5">
-            <span className="text-xs text-muted-foreground flex-1 truncate" title={raw}>
+            <span className="text-xs text-muted-foreground flex-1 break-words" title={raw}>
               {raw}
             </span>
             <Input

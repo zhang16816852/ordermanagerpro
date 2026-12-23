@@ -39,15 +39,27 @@ export default function AdminRepairOrderDetail() {
   const [collectEntryOpen, setCollectEntryOpen] = useState(false);
   const [collectPrefill, setCollectPrefill] = useState<EntryPrefill | null>(null);
 
+  // 解析零件的 product_id / variant_id（優先用 item 自身，否則從 repair_part_variants 取預設連結）
+  const resolveProductVariant = (item: any) => {
+    if (item.product_id || item.variant_id) {
+      return { productId: item.product_id, variantId: item.variant_id };
+    }
+    const links = item.repair_part?.repair_part_variants || [];
+    const defaultLink = links.find((l: any) => l.is_default) || links[0];
+    return { productId: defaultLink?.product_id || null, variantId: defaultLink?.variant_id || null };
+  };
+
   const deductSinglePartMutation = useMutation({
     mutationFn: async (item: any) => {
+      const { productId, variantId } = resolveProductVariant(item);
+      if (!productId) throw new Error('此零件未綁定庫存商品，無法扣庫存');
       const u = (await supabase.auth.getUser()).data.user;
       if (!u) throw new Error('尚未登入');
       const { data, error } = await (supabase as any).rpc('deduct_repair_part_stock', {
         p_repair_order_id: order?.id,
         p_item_id: item.id,
-        p_product_id: item.product_id,
-        p_variant_id: item.variant_id,
+        p_product_id: productId,
+        p_variant_id: variantId,
         p_quantity: item.quantity || 1,
         p_created_by: u.id,
         p_purchase_order_item_id: item.purchase_order_item_id || null,
@@ -71,8 +83,9 @@ export default function AdminRepairOrderDetail() {
   const handleDeductAll = async () => {
     if (!order) return;
     const undeducted = (order.items || []).filter((i: any) => {
-      const isPart = i.item_type === 'part' || (!i.item_type && !!(i.product_id || i.variant_id));
-      return isPart && !i.is_stock_deducted && (i.product_id || i.variant_id);
+      const isPart = i.item_type === 'part' || (!i.item_type && !!(i.product_id || i.variant_id || i.repair_part?.repair_part_variants?.length));
+      const { productId } = resolveProductVariant(i);
+      return isPart && !i.is_stock_deducted && productId;
     });
     if (undeducted.length === 0) return;
 
@@ -82,11 +95,13 @@ export default function AdminRepairOrderDetail() {
       if (!u) throw new Error('尚未登入');
       const errors: string[] = [];
       for (const itm of undeducted) {
+        const { productId, variantId } = resolveProductVariant(itm);
+        if (!productId) continue;
         const { data, error } = await (supabase as any).rpc('deduct_repair_part_stock', {
           p_repair_order_id: order.id,
           p_item_id: itm.id,
-          p_product_id: itm.product_id,
-          p_variant_id: itm.variant_id,
+          p_product_id: productId,
+          p_variant_id: variantId,
           p_quantity: itm.quantity || 1,
           p_created_by: u.id,
           p_purchase_order_item_id: itm.purchase_order_item_id || null,
@@ -133,8 +148,9 @@ export default function AdminRepairOrderDetail() {
   const profit = finalPrice - totalPartsCost;
   const profitPercent = finalPrice > 0 ? ((profit / finalPrice) * 100).toFixed(1) : '0';
   const hasUndeductedParts = items.some((i: any) => {
-    const isP = i.item_type === 'part' || (!i.item_type && !!(i.product_id || i.variant_id));
-    return isP && !i.is_stock_deducted && (i.product_id || i.variant_id);
+    const isP = i.item_type === 'part' || (!i.item_type && !!(i.product_id || i.variant_id || i.repair_part?.repair_part_variants?.length));
+    const { productId } = resolveProductVariant(i);
+    return isP && !i.is_stock_deducted && productId;
   });
   const isDeductingAnyPart = deductSinglePartMutation.isPending;
   const deductingItemId = deductSinglePartMutation.isPending ? ((deductSinglePartMutation.variables as any)?.id ?? null) : null;

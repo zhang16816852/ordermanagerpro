@@ -138,14 +138,12 @@ export function ProductImageManager({ entityType, entityId, className }: Product
     // 拖曳排序 Mutation
     const reorderMutation = useMutation({
         mutationFn: async (newOrder: ProductImage[]) => {
-            await Promise.all(
-                newOrder.map((img, i) =>
-                    supabase
-                        .from('product_images')
-                        .update({ sort_order: i })
-                        .eq('id', img.id)
-                )
-            );
+            const { data, error } = await (supabase.rpc as any)('reorder_product_images', {
+                p_image_ids: newOrder.map((img) => img.id),
+            });
+            if (error) throw error;
+            const res = typeof data === 'string' ? JSON.parse(data) : data;
+            if (res && res.ok === false) throw new Error(res.reason || '排序失敗');
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['product-images', entityType, entityId] });

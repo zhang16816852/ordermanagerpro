@@ -324,7 +324,7 @@ export default function AdminOrderForm() {
         <button
           type="button"
           onClick={() => c.setMobileCatalogOpen(true)}
-          className="lg:hidden fixed top-1/2 -translate-y-1/2 right-6 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg"
+          className="lg:hidden fixed bottom-20 right-4 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg"
           aria-label="開啟商品選擇"
         >
           <Package className="h-6 w-6" />
@@ -338,7 +338,7 @@ export default function AdminOrderForm() {
           <div className="absolute inset-y-0 right-0 w-full max-w-md bg-background shadow-xl flex flex-col">
             <div className="flex items-center justify-between p-3 border-b shrink-0">
               <span className="font-semibold">商品選擇</span>
-              <Button variant="ghost" size="icon" onClick={() => c.setMobileCatalogOpen(false)} aria-label="關閉">
+              <Button variant="ghost" size="icon" onClick={() => c.setMobileCatalogOpen(false)} aria-label="關閉" className="h-10 w-10">
                 <X className="h-5 w-5" />
               </Button>
             </div>

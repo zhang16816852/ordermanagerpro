@@ -32,9 +32,9 @@ export function PageHeader({
             </div>
           )}
           <div className="min-w-0">
-            <h1 className="text-2xl font-bold tracking-tight truncate font-display">{title}</h1>
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight truncate font-display">{title}</h1>
             {subtitle && (
-              <p className="text-muted-foreground mt-0.5 text-sm">{subtitle}</p>
+              <p className="text-muted-foreground mt-0.5 text-sm hidden sm:block">{subtitle}</p>
             )}
           </div>
         </div>

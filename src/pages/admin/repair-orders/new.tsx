@@ -700,7 +700,7 @@ export default function AdminRepairOrderForm() {
               if (activeCreateBlockKey) {
                 setBlocks(prev => prev.map(b => {
                   if (b.key !== activeCreateBlockKey) return b;
-                  return { ...b, items: [...b.items, { ...createEmptyBlockItem('part'), repair_part_id: partId, part_name: partName, service_name: partName }] };
+                  return { ...b, items: [...b.items, { ...createEmptyBlockItem('part'), repair_part_id: partId, part_name: partName, service_name: partName, unit_cost: typeof result === 'string' ? 0 : (result?.defaultUnitCost ?? 0), unit_price: typeof result === 'string' ? 0 : (result?.defaultUnitPrice ?? 0) }] };
                 }));
               }
               setPartDialogOpen(false);

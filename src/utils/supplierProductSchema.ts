@@ -61,6 +61,7 @@ export interface ProductDiff {
   action: DiffAction;
   matched_product_id?: string;
   matched_variant_id?: string;
+  matched_mapping_id?: string;
   changes?: FieldChange[];
   reason?: string;
 }
