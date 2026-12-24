@@ -66,38 +66,51 @@ export function VariantSection({ product }: { product: any }) {
 
       const variantIds = data.map(v => v.id);
 
-      // 取得選項群組與值
-      const { data: groupsData } = await (supabase.from('product_option_groups') as any)
-        .select('*, product_option_values(*)')
-        .eq('product_id', product.id)
-        .order('sort_order');
+      // 規一化：選項群組/值一律從 useProductCache 取得（唯一權威來源），
+      // 僅在 cache miss 時 fallback 單次 Supabase 查詢。
+      const cachedProduct = (product as any)?.option_groups ? product : null;
+      let groupsData: any[] = cachedProduct?.option_groups ?? [];
+      if (groupsData.length === 0) {
+        const { data: g } = await (supabase.from('product_option_groups') as any)
+          .select('*, product_option_values(*)')
+          .eq('product_id', product.id)
+          .order('sort_order')
+          .order('created_at', { ascending: true });
+        groupsData = g ?? [];
+      }
 
-      // 取得變體選項關聯
-      const { data: variantOptsData } = await (supabase.from('product_variant_options') as any)
-        .select('*')
-        .in('variant_id', variantIds);
+      // 變體選項連結：優先使用 cache 中 variant.option_values
+      const cachedVariantMap = new Map<string, any[]>(
+        (cachedProduct?.variants || []).map((v: any) => [v.id, v.option_values || []])
+      );
 
-      // 建立值查詢表
       const valueMap: Record<string, { label: string; hexCode: string | null; groupName: string }> = {};
-      for (const group of (groupsData ?? [])) {
-        const values = (group as any).product_option_values ?? [];
+      for (const group of groupsData) {
+        const values = (group as any).product_option_values ?? (group as any).values ?? [];
         for (const val of values) {
-          valueMap[val.id] = {
-            label: val.label,
-            hexCode: val.hex_code,
-            groupName: group.name,
-          };
+          valueMap[val.id] = { label: val.label, hexCode: val.hex_code, groupName: group.name };
         }
       }
 
-      // 建立各變體的選項顯示資料
       const variantOptionsMap: Record<string, Array<{ label: string; hexCode: string | null; groupName: string }>> = {};
-      for (const opt of (variantOptsData ?? [])) {
-        const vId = opt.variant_id;
-        if (!variantOptionsMap[vId]) variantOptionsMap[vId] = [];
-        const valInfo = valueMap[opt.option_value_id];
-        if (valInfo) {
-          variantOptionsMap[vId].push(valInfo);
+      for (const v of data) {
+        const cachedVals = cachedVariantMap.get(v.id);
+        const valIds = cachedVals
+          ? cachedVals.map((ov: any) => ov.id)
+          : [];
+        // cache miss 時 fallback 查詢
+        if (valIds.length === 0 && cachedVariantMap.size === 0) {
+          const { data: vo } = await (supabase.from('product_variant_options') as any)
+            .select('*').in('variant_id', variantIds);
+          (vo ?? []).filter((o: any) => o.variant_id === v.id).forEach((o: any) => {
+            const info = valueMap[o.option_value_id];
+            if (info) { if (!variantOptionsMap[v.id]) variantOptionsMap[v.id] = []; variantOptionsMap[v.id].push(info); }
+          });
+          continue;
+        }
+        for (const vid of valIds) {
+          const info = valueMap[vid];
+          if (info) { if (!variantOptionsMap[v.id]) variantOptionsMap[v.id] = []; variantOptionsMap[v.id].push(info); }
         }
       }
 

@@ -86,15 +86,19 @@ export default function AdminProductFormPage() {
         };
 
         if (productId) {
+            const cachedGroups = (initialData as any)?.option_groups;
             const [allVariantsResult, groupsResult] = await Promise.all([
                 (supabase.from('product_variants') as any)
                     .select('*')
                     .eq('product_id', productId)
                     .order('sort_order', { ascending: true }),
-                (supabase.from('product_option_groups') as any)
-                    .select('*, product_option_values(*)')
-                    .eq('product_id', productId)
-                    .order('sort_order'),
+                cachedGroups && cachedGroups.length > 0
+                    ? Promise.resolve({ data: cachedGroups, error: null })
+                    : (supabase.from('product_option_groups') as any)
+                        .select('*, product_option_values(*)')
+                        .eq('product_id', productId)
+                        .order('sort_order')
+                        .order('created_at', { ascending: true }),
             ]);
 
             const allVariants = allVariantsResult.data || [];
@@ -108,7 +112,7 @@ export default function AdminProductFormPage() {
 
             const groups = (groupsResult.data || []).map((g: any) => ({
                 ...g,
-                values: (g.product_option_values || []).slice().sort((a: any, b: any) => (a.sort_order ?? 0) - (b.sort_order ?? 0)),
+                values: (g.product_option_values || g.values || []).slice().sort((a: any, b: any) => (a.sort_order ?? 0) - (b.sort_order ?? 0)),
             }));
 
             const valueById = new Map<string, any>();

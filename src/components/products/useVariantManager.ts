@@ -103,22 +103,13 @@ export function useVariantManager({ products, search }: { products: Product[]; s
     enabled: !!selectedProductId,
   });
 
-  const { data: optionGroupsData = [] } = useQuery<OptionGroupRow[]>({
-    queryKey: ['product-option-groups', selectedProductId],
-    queryFn: async () => {
-      if (!selectedProductId) return [];
-      const { data, error } = await (supabase.from('product_option_groups') as any)
-        .select('*, product_option_values(*)')
-        .eq('product_id', selectedProductId)
-        .order('sort_order');
-      if (error) throw error;
-      return ((data || []) as any[]).map((g: any) => ({
+  // 規一化：選項群組一律從 useProductCache / 傳入 products 的 option_groups 取得（唯一權威來源）
+  const optionGroupsData: OptionGroupRow[] = (selectedProduct as any)?.option_groups
+    ? ((selectedProduct as any).option_groups as any[]).map((g: any) => ({
         ...g,
-        product_option_values: (g.product_option_values || []).slice().sort((a: any, b: any) => (a.sort_order ?? 0) - (b.sort_order ?? 0)),
-      })) as OptionGroupRow[];
-    },
-    enabled: !!selectedProductId,
-  });
+        product_option_values: (g.product_option_values ?? g.values ?? []).slice().sort((a: any, b: any) => (a.sort_order ?? 0) - (b.sort_order ?? 0)),
+      })) as OptionGroupRow[]
+    : [];
 
   const invalidateVariants = () => {
     queryClient.invalidateQueries({ queryKey: ['product-variants', selectedProductId] });

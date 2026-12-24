@@ -118,28 +118,27 @@ export function VariantEditDialog({
         initializedRef.current = variantId;
 
         const loadOptionData = async () => {
-            const { data: groups, error: groupsError } = await supabase
-                .from('product_option_groups')
-                .select('*')
-                .eq('product_id', product!.id)
-                .order('sort_order');
-
-            if (groupsError) {
-                toast.error(`選項群組載入失敗：${getErrorMessage(groupsError)}`);
-                return;
-            }
-
-            const groupsWithValues: OptionGroupWithValues[] = [];
-            if (groups) {
-                for (const group of groups) {
-                    const { data: values } = await supabase
-                        .from('product_option_values')
-                        .select('*')
-                        .eq('group_id', group.id)
-                        .order('sort_order');
-                    groupsWithValues.push({ ...group, values: values || [] });
+            // 規一化：選項群組/值一律從 useProductCache 取得（唯一權威來源），
+            // 僅在 cache miss 時 fallback 單次 Supabase 查詢。
+            const cachedProduct = (product as any)?.option_groups ? (product as any) : null;
+            let groups: any[] = cachedProduct?.option_groups ?? [];
+            if (groups.length === 0) {
+                const { data: g, error: groupsError } = await (supabase.from('product_option_groups') as any)
+                    .select('*, product_option_values(*)')
+                    .eq('product_id', product!.id)
+                    .order('sort_order')
+                    .order('created_at', { ascending: true });
+                if (groupsError) {
+                    toast.error(`選項群組載入失敗：${getErrorMessage(groupsError)}`);
+                    return;
                 }
+                groups = g ?? [];
             }
+
+            const groupsWithValues: OptionGroupWithValues[] = groups.map((g: any) => ({
+                ...g,
+                values: (g.product_option_values ?? g.values ?? []).slice().sort((a: any, b: any) => (a.sort_order ?? 0) - (b.sort_order ?? 0)),
+            }));
 
             const loadedGroups: OptionGroupInput[] = groupsWithValues.map(g => ({
                 id: g.id,
@@ -158,15 +157,21 @@ export function VariantEditDialog({
 
             const selected: Record<string, string> = {};
             if (variant) {
-                const { data: variantOptions } = await (supabase.from('product_variant_options') as any)
-                    .select('option_group_id, option_value_id')
-                    .eq('variant_id', variant.id);
-                if (variantOptions) {
-                    for (const opt of variantOptions) {
-                        const group = loadedGroups.find(g => g.id === opt.option_group_id);
-                        if (group && group.values.some(v => v.id === opt.option_value_id)) {
-                            selected[opt.option_group_id] = opt.option_value_id;
-                        }
+                // 優先使用 cache 中 variant.option_values
+                const cachedVals = cachedProduct?.variants?.find((v: any) => v.id === variant.id)?.option_values;
+                let variantOptions: any[] = [];
+                if (cachedVals && cachedVals.length > 0) {
+                    variantOptions = cachedVals.map((v: any) => ({ option_group_id: v.group_id, option_value_id: v.id }));
+                } else {
+                    const { data: vo } = await (supabase.from('product_variant_options') as any)
+                        .select('option_group_id, option_value_id')
+                        .eq('variant_id', variant.id);
+                    variantOptions = vo ?? [];
+                }
+                for (const opt of variantOptions) {
+                    const group = loadedGroups.find(g => g.id === opt.option_group_id);
+                    if (group && group.values.some(v => v.id === opt.option_value_id)) {
+                        selected[opt.option_group_id] = opt.option_value_id;
                     }
                 }
             }

@@ -148,9 +148,12 @@ export function useProductImportValidator(
         const groupByIdInfo = new Map<string, { product_id: string; name: string; ln: string }>();
         const dbGroupsByProduct = new Map<string, { id: string; ln: string }[]>();
         if (productIds.length > 0) {
+            // 規一化：排序鍵統一為 sort_order, created_at（與其他頁面一致）
             const { data: optionGroups } = await (supabase.from('product_option_groups') as any)
                 .select('id, name, product_id')
-                .in('product_id', productIds);
+                .in('product_id', productIds)
+                .order('sort_order', { ascending: true })
+                .order('created_at', { ascending: true });
             (optionGroups || []).forEach((g: any) => {
                 const info = {
                     product_id: g.product_id,

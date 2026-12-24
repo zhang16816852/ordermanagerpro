@@ -72,17 +72,21 @@ export function CopyProductDialog({ open, onOpenChange, product, onCopied }: Cop
         setBaseRetail(variants[0]?.retail_price || 0);
       }
 
-      const { data: groups } = await supabase
-        .from('product_option_groups')
-        .select('*, product_option_values(*)')
-        .eq('product_id', product.id)
-        .order('sort_order', { ascending: true });
+      const cachedGroups = (product as any)?.option_groups;
+      const groups = cachedGroups && cachedGroups.length > 0
+        ? cachedGroups
+        : (await supabase
+            .from('product_option_groups')
+            .select('*, product_option_values(*)')
+            .eq('product_id', product.id)
+            .order('sort_order', { ascending: true })
+            .order('created_at', { ascending: true })).data;
 
       if (groups && groups.length > 0) {
         const loaded: OptionGroupInput[] = groups.map(g => ({
           id: g.id,
           name: g.name,
-          values: (g.product_option_values || [])
+          values: (g.product_option_values || g.values || [])
             .sort((a: any, b: any) => (a.sort_order || 0) - (b.sort_order || 0))
             .map((v: any) => ({
               id: v.id,

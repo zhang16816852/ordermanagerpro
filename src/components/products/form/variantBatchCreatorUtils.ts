@@ -104,13 +104,21 @@ export async function loadExistingBatchData(
   const dbValueToColorId = new Map<string, string>();
 
   // 1. Load existing option groups with values
-  const { data: groups, error: gErr } = await supabase
-    .from('product_option_groups')
-    .select('*, product_option_values(*)')
-    .eq('product_id', product.id)
-    .order('sort_order', { ascending: true })
-    .order('created_at', { ascending: true });
-
+  // 規一化：優先使用 cache 中 product.option_groups（唯一權威來源），
+  // 僅在 cache miss 時 fallback 單次 Supabase 查詢。
+  const cachedGroups = (product as any)?.option_groups;
+  let groups: any[] | null = cachedGroups && cachedGroups.length > 0 ? cachedGroups : null;
+  let gErr: any = null;
+  if (!groups) {
+    const { data, error } = await supabase
+      .from('product_option_groups')
+      .select('*, product_option_values(*)')
+      .eq('product_id', product.id)
+      .order('sort_order', { ascending: true })
+      .order('created_at', { ascending: true });
+    groups = data;
+    gErr = error;
+  }
   if (gErr) throw gErr;
 
   let optionGroups: OptionGroupInput[] = [];
@@ -122,7 +130,7 @@ export async function loadExistingBatchData(
       return {
         id: g.id,
         name: g.name,
-        values: (g.product_option_values || [])
+        values: (g.product_option_values || g.values || [])
           .sort((a: any, b: any) =>
             (a.sort_order || 0) - (b.sort_order || 0) ||
             +new Date(a.created_at) - +new Date(b.created_at)
