@@ -409,6 +409,8 @@ export function VariantEditDialog({
                 queryClient.invalidateQueries({ queryKey: ['product-variants', product.id] });
                 queryClient.invalidateQueries({ queryKey: ['products'] });
             }
+            // 通知產品快取重新檢查版本，確保新增變體立即出現在選擇器
+            window.dispatchEvent(new CustomEvent('product-cache-invalidate'));
             toast.success('變體已新增');
             onOpenChange(false);
             onSuccess?.();
@@ -460,6 +462,7 @@ export function VariantEditDialog({
                 queryClient.invalidateQueries({ queryKey: ['product-variants', product.id] });
                 queryClient.invalidateQueries({ queryKey: ['products'] });
             }
+            window.dispatchEvent(new CustomEvent('product-cache-invalidate'));
             toast.success('變體已更新');
             onOpenChange(false);
             onSuccess?.();

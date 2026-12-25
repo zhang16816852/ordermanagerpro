@@ -283,6 +283,7 @@ export function useVariantBatchCreator({ open, onOpenChange, product, onSuccess 
       }
     },
     onSuccess: () => {
+      window.dispatchEvent(new CustomEvent('product-cache-invalidate'));
       toast.success(`成功建立 ${generatedVariants.length} 個變體`);
       onSuccess();
       onOpenChange(false);

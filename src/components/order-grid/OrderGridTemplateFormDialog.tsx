@@ -39,6 +39,8 @@ interface OrderGridTemplateFormDialogProps {
   }) => void;
   isLoading?: boolean;
   defaultVariantIds?: string[];
+  onRefreshProducts?: () => void;
+  isRefreshingProducts?: boolean;
 }
 
 const defaultRowConfig: DimensionConfig = {
@@ -61,6 +63,8 @@ export function OrderGridTemplateFormDialog({
   onSave,
   isLoading,
   defaultVariantIds,
+  onRefreshProducts,
+  isRefreshingProducts,
 }: OrderGridTemplateFormDialogProps) {
   const isEditing = !!template?.id;
 
@@ -254,6 +258,8 @@ export function OrderGridTemplateFormDialog({
                 selectedVariantIds={variantIds}
                 onChange={setVariantIds}
                 products={products}
+                onRefresh={onRefreshProducts}
+                isRefreshing={isRefreshingProducts}
               />
             </div>
           </div>

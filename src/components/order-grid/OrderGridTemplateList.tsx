@@ -31,12 +31,16 @@ interface OrderGridTemplateListProps {
   onSelect?: (template: OrderGridTemplateWithProducts) => void;
   showUseButton?: boolean;
   products?: ProductWithPricing[];
+  onRefreshProducts?: () => void;
+  isRefreshingProducts?: boolean;
 }
 
 export function OrderGridTemplateList({
   onSelect,
   showUseButton = false,
   products = [],
+  onRefreshProducts,
+  isRefreshingProducts,
 }: OrderGridTemplateListProps) {
   const {
     templates,
@@ -510,6 +514,8 @@ export function OrderGridTemplateList({
         template={editingTemplate}
         products={products}
         onSave={handleSave}
+        onRefreshProducts={onRefreshProducts}
+        isRefreshingProducts={isRefreshingProducts}
       />
 
       <OrderGridBatchDimensionDialog

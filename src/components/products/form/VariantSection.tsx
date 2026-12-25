@@ -1,4 +1,5 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -37,6 +38,7 @@ const STATUS_LABELS: Record<string, string> = {
 };
 
 export function VariantSection({ product }: { product: any }) {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [isBatchOpen, setIsBatchOpen] = useState(false);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingVariant, setEditingVariant] = useState<any>(null);
@@ -45,6 +47,12 @@ export function VariantSection({ product }: { product: any }) {
   const [batchEditEntries, setBatchEditEntries] = useState<Array<{ field: string; value: string }>>([]);
   const [isReplaceOpen, setIsReplaceOpen] = useState(false);
   const [replaceScope, setReplaceScope] = useState<'all' | 'selected'>('selected');
+  // 選項值勾選篩選（key = `${groupId}::${label}`）
+  const [optionFilter, setOptionFilter] = useState<Set<string>>(() => {
+    const raw = searchParams.get('optFilter');
+    if (!raw) return new Set();
+    return new Set(raw.split(',').filter(Boolean));
+  });
   const [replaceFind, setReplaceFind] = useState('');
   const [replaceWith, setReplaceWith] = useState('');
   const [replaceFields, setReplaceFields] = useState<Set<string>>(new Set(['name', 'sku']));
@@ -84,11 +92,11 @@ export function VariantSection({ product }: { product: any }) {
         (cachedProduct?.variants || []).map((v: any) => [v.id, v.option_values || []])
       );
 
-      const valueMap: Record<string, { label: string; hexCode: string | null; groupName: string }> = {};
+      const valueMap: Record<string, { label: string; hexCode: string | null; groupName: string; groupId: string }> = {};
       for (const group of groupsData) {
         const values = (group as any).product_option_values ?? (group as any).values ?? [];
         for (const val of values) {
-          valueMap[val.id] = { label: val.label, hexCode: val.hex_code, groupName: group.name };
+          valueMap[val.id] = { label: val.label, hexCode: val.hex_code, groupName: group.name, groupId: group.id };
         }
       }
 
@@ -126,6 +134,62 @@ export function VariantSection({ product }: { product: any }) {
   const refreshVariants = () => {
     queryClient.invalidateQueries({ queryKey: ['product-variants', product.id] });
   };
+
+  // 可用的選項篩選群組（依 variants 的 optionDisplays 彙整）
+  const optionFilterGroups = useMemo(() => {
+    const map = new Map<string, { id: string; name: string; values: Set<string> }>();
+    (variants || []).forEach((v: any) => {
+      (v.optionDisplays || []).forEach((od: any) => {
+        if (!od.groupId) return;
+        if (!map.has(od.groupId)) map.set(od.groupId, { id: od.groupId, name: od.groupName, values: new Set() });
+        map.get(od.groupId)!.values.add(od.label);
+      });
+    });
+    return Array.from(map.values()).map(g => ({ ...g, values: Array.from(g.values).sort() }));
+  }, [variants]);
+
+  // 當選項變更時，自動移除已不存在的篩選項目，確保篩選結果符合
+  useEffect(() => {
+    setOptionFilter(prev => {
+      if (prev.size === 0) return prev;
+      const valid = new Set<string>();
+      optionFilterGroups.forEach(g => g.values.forEach(val => valid.add(`${g.id}::${val}`)));
+      const next = new Set<string>();
+      prev.forEach(k => { if (valid.has(k)) next.add(k); });
+      return next.size === prev.size ? prev : next;
+    });
+  }, [optionFilterGroups]);
+
+  // 篩選狀態持久化到 URL
+  useEffect(() => {
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev);
+      if (optionFilter.size > 0) next.set('optFilter', Array.from(optionFilter).join(','));
+      else next.delete('optFilter');
+      return next;
+    }, { replace: true });
+  }, [optionFilter, setSearchParams]);
+
+  // 篩選後的變體清單
+  const filteredVariants = useMemo(() => {
+    if (optionFilter.size === 0) return variants || [];
+    // 依群組分組篩選鍵
+    const byGroup = new Map<string, Set<string>>();
+    optionFilter.forEach(k => {
+      const [gid, ...rest] = k.split('::');
+      const label = rest.join('::');
+      if (!byGroup.has(gid)) byGroup.set(gid, new Set());
+      byGroup.get(gid)!.add(label);
+    });
+    return (variants || []).filter((v: any) => {
+      const displays = v.optionDisplays || [];
+      for (const [gid, labels] of byGroup.entries()) {
+        const has = displays.some((od: any) => od.groupId === gid && labels.has(od.label));
+        if (!has) return false;
+      }
+      return true;
+    });
+  }, [variants, optionFilter]);
 
   // 此產品的所有變體 id（product prop + 已載入的 variants）
   const productVariantIds = useMemo(() => {
@@ -280,6 +344,7 @@ export function VariantSection({ product }: { product: any }) {
     if (error) {
       toast.error(`取代失敗：${getErrorMessage(error)}`);
     } else {
+      window.dispatchEvent(new CustomEvent('product-cache-invalidate'));
       toast.success(`已取代 ${changedVariants.length} 個變體`);
       setIsReplaceOpen(false);
       setSelectedVariantIds(new Set());
@@ -377,6 +442,61 @@ export function VariantSection({ product }: { product: any }) {
         </div>
       )}
 
+      {optionFilterGroups.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 p-3 bg-muted/30 rounded-lg border border-dashed">
+          <span className="text-xs text-muted-foreground">選項篩選：</span>
+          {optionFilterGroups.map(g => (
+            <div key={g.id} className="flex flex-wrap items-center gap-1">
+              <span className="text-xs font-medium text-muted-foreground">{g.name}:</span>
+              <button
+                type="button"
+                className="text-[10px] text-primary hover:underline"
+                onClick={() => {
+                  setOptionFilter(prev => {
+                    const next = new Set(prev);
+                    const groupKeys = g.values.map(v => `${g.id}::${v}`);
+                    const allChecked = groupKeys.every(k => next.has(k));
+                    if (allChecked) groupKeys.forEach(k => next.delete(k));
+                    else groupKeys.forEach(k => next.add(k));
+                    return next;
+                  });
+                }}
+              >
+                {g.values.every(v => optionFilter.has(`${g.id}::${v}`)) ? '取消全選' : '全選'}
+              </button>
+              {g.values.map(val => {
+                const key = `${g.id}::${val}`;
+                const checked = optionFilter.has(key);
+                return (
+                  <label key={key} className="flex items-center gap-1 text-xs cursor-pointer px-1.5 py-0.5 rounded border bg-background hover:bg-muted">
+                    <input
+                      type="checkbox"
+                      className="h-3 w-3"
+                      checked={checked}
+                      onChange={() => {
+                        setOptionFilter(prev => {
+                          const next = new Set(prev);
+                          if (next.has(key)) next.delete(key); else next.add(key);
+                          return next;
+                        });
+                      }}
+                    />
+                    {val}
+                  </label>
+                );
+              })}
+            </div>
+          ))}
+          {optionFilter.size > 0 && (
+            <>
+              <span className="text-xs text-muted-foreground ml-2">符合 {filteredVariants.length} / {variants?.length || 0}</span>
+              <Button variant="ghost" size="sm" className="h-7 text-xs ml-auto" onClick={() => setOptionFilter(new Set())}>
+                清除篩選
+              </Button>
+            </>
+          )}
+        </div>
+      )}
       <div className="border rounded-md overflow-x-auto">
         <Table className="min-w-[720px]">
           <TableHeader>
@@ -385,9 +505,15 @@ export function VariantSection({ product }: { product: any }) {
                 <input
                   type="checkbox"
                   className="h-4 w-4"
-                  checked={!!variants?.length && selectedVariantIds.size === variants.length}
-                  ref={(el) => { if (el) el.indeterminate = selectedVariantIds.size > 0 && selectedVariantIds.size < (variants?.length || 0); }}
-                  onChange={(e) => toggleSelectAll(e.target.checked)}
+                  checked={!!filteredVariants?.length && filteredVariants.every(v => selectedVariantIds.has(v.id))}
+                  ref={(el) => { if (el) el.indeterminate = filteredVariants.some(v => selectedVariantIds.has(v.id)) && !filteredVariants.every(v => selectedVariantIds.has(v.id)); }}
+                  onChange={(e) => {
+                     if (e.target.checked) {
+                       setSelectedVariantIds(prev => { const next = new Set(prev); filteredVariants.forEach(v => next.add(v.id)); return next; });
+                     } else {
+                       setSelectedVariantIds(prev => { const next = new Set(prev); filteredVariants.forEach(v => next.delete(v.id)); return next; });
+                     }
+                   }}
                 />
               </TableHead>
               <TableHead className="w-[120px]">SKU</TableHead>
@@ -413,17 +539,17 @@ export function VariantSection({ product }: { product: any }) {
                   <TableCell><Skeleton className="h-8 w-16 mx-auto" /></TableCell>
                 </TableRow>
               ))
-            ) : variants?.length === 0 ? (
+            ) : filteredVariants?.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={8} className="h-32 text-center text-muted-foreground">
                   <div className="flex flex-col items-center justify-center gap-2">
                     <Layers className="h-8 w-8 opacity-20" />
-                    <p>尚未建立任何變體，請點擊「批次產生」快速建立。</p>
+                    <p>{optionFilter.size > 0 ? '沒有符合篩選條件的變體。' : '尚未建立任何變體，請點擊「批次產生」快速建立。'}</p>
                   </div>
                 </TableCell>
               </TableRow>
             ) : (
-              variants?.map((v) => (
+              filteredVariants?.map((v) => (
                 <TableRow key={v.id} className={`group ${selectedVariantIds.has(v.id) ? 'bg-muted/50' : ''}`}>
                   <TableCell>
                     <input

@@ -255,10 +255,18 @@ export const useProductCache = (storeId?: string | null) => {
       }
     };
     window.addEventListener('optimistic-product-cache-update', handleOptimisticUpdate);
+
+    // 監聽變體/產品寫入後的快取失效事件：觸發版本重檢，確保新增變體立即出現
+    const handleInvalidate = () => {
+      refresh();
+    };
+    window.addEventListener('product-cache-invalidate', handleInvalidate);
+
     return () => {
       window.removeEventListener('optimistic-product-cache-update', handleOptimisticUpdate);
+      window.removeEventListener('product-cache-invalidate', handleInvalidate);
     };
-  }, []);
+  }, [refresh]);
 
   const effectiveProducts = optimisticProducts ?? products ?? [];
 
