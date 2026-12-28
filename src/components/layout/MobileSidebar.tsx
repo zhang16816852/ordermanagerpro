@@ -24,10 +24,12 @@ export function MobileSidebar({ navItems, open, onOpenChange }: MobileSidebarPro
           <Menu className="h-5 w-5" />
         </Button>
       </SheetTrigger>
-      <SheetContent side="left" className="p-0 w-64 bg-sidebar border-sidebar-border">
+      <SheetContent side="left" className="p-0 w-64 h-full flex flex-col bg-sidebar border-sidebar-border">
         <SheetTitle className="sr-only">導覽選單</SheetTitle>
         <SheetDescription className="sr-only">存取系統的各個模組與功能</SheetDescription>
-        <SidebarNav navItems={navItems} onNavClick={() => onOpenChange(false)} />
+        <div className="flex-1 min-h-0 overflow-y-auto">
+          <SidebarNav navItems={navItems} onNavClick={() => onOpenChange(false)} />
+        </div>
       </SheetContent>
     </Sheet>
   );

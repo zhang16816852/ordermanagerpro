@@ -40,6 +40,15 @@ export function useOrderListMutations(params: UseOrderListMutationsParams): UseO
       orderIds, notes, delivery, itemQuantities,
     }: { orderIds: string[]; notes: string; delivery?: DirectShipDelivery; itemQuantities?: Record<string, number> }) => {
       if (!user) throw new Error('未登入');
+      // pending 訂單：先轉處理中，再執行出貨（符合「先 processing 再 shipped」流程）
+      const pendingIds = orderIds.filter((id) => {
+        const o = orders.find((x) => x.id === id);
+        return o && o.status === 'pending';
+      });
+      if (pendingIds.length > 0) {
+        const { error: cErr } = await (supabase.rpc as any)('confirm_orders', { p_order_ids: pendingIds });
+        if (cErr) throw cErr;
+      }
       const shellSyncToStore = delivery?.deliveryType === 'logistics' && delivery?.syncToStore && !!delivery?.shippingAddress;
       const syncAddress = delivery?.shippingAddress || null;
       const syncStoreIds = new Set<string>();

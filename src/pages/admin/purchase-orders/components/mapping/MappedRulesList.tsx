@@ -17,7 +17,7 @@ import { formatCurrency } from '@/lib/formatters';
 interface MappedRulesListProps {
   mappings: SupplierProductMapping[];
   onDelete: (id: string) => void;
-  onSave: (data: Partial<SupplierProductMapping> & { supplier_id: string; vendor_product_id: string }) => void;
+  onSave: (data: Partial<SupplierProductMapping> & { supplier_id: string; vendor_product_id: string | null }) => void;
   /** 將指定對照設為該廠商代號的主對照（採購匯入與成本查詢的預設目標） */
   onSetPrimary: (id: string) => void;
   isSaving?: boolean;
@@ -57,7 +57,7 @@ export function MappedRulesList({ mappings, onDelete, onSave, onSetPrimary, isSa
   const targetCountByCode = useMemo(() => {
     const counts = new Map<string, number>();
     for (const m of mappings) {
-      const key = m.vendor_product_id.trim();
+      const key = ((m.vendor_product_id as string | null) || '').trim() || '__no_code__';
       counts.set(key, (counts.get(key) || 0) + 1);
     }
     return counts;
@@ -84,19 +84,19 @@ export function MappedRulesList({ mappings, onDelete, onSave, onSetPrimary, isSa
   const addCodeAlreadyMapped = (targetCode: string) => {
     const code = targetCode.trim();
     if (!code) return false;
-    return mappings.some((m) => m.vendor_product_id.trim() === code);
+    return mappings.some((m) => (m.vendor_product_id || '').trim() === code);
   };
 
   const handleAdd = () => {
-    if (!addValues.vendor_product_id || !addValues.internal_product_id) return;
+    if (!addValues.internal_product_id) return;
     onSave({
       supplier_id: supplierId,
-      vendor_product_id: addValues.vendor_product_id,
+      vendor_product_id: addValues.vendor_product_id.trim() || null,
       vendor_product_name: addValues.vendor_product_name || null,
       internal_product_id: addValues.internal_product_id,
       internal_variant_id: addValues.internal_variant_id,
       vendor_unit_cost: addValues.vendor_unit_cost ? Number(addValues.vendor_unit_cost) : null,
-      is_primary: addValues.is_primary && !addCodeAlreadyMapped(addValues.vendor_product_id),
+      is_primary: addValues.is_primary && !(addValues.vendor_product_id.trim() && addCodeAlreadyMapped(addValues.vendor_product_id)),
     });
     resetAddForm();
     setAddOpen(false);
@@ -152,7 +152,7 @@ export function MappedRulesList({ mappings, onDelete, onSave, onSetPrimary, isSa
             </DialogHeader>
             <div className="space-y-4 py-2">
               <div className="space-y-2">
-                <Label>廠商產品代號 *</Label>
+                <Label>廠商產品代號（選填，無代碼可留空）</Label>
                 <Input
                   value={addValues.vendor_product_id}
                   onChange={(e) => setAddValues(prev => ({ ...prev, vendor_product_id: e.target.value }))}
@@ -219,7 +219,7 @@ export function MappedRulesList({ mappings, onDelete, onSave, onSetPrimary, isSa
             <Button variant="outline" onClick={() => setAddOpen(false)}>取消</Button>
               <Button
                 onClick={handleAdd}
-                disabled={!addValues.vendor_product_id || !addValues.internal_product_id || isSaving}
+                disabled={!addValues.internal_product_id || isSaving}
               >
                 {isSaving ? '儲存中...' : '確認新增'}
               </Button>
@@ -290,11 +290,11 @@ export function MappedRulesList({ mappings, onDelete, onSave, onSetPrimary, isSa
                   const internalVar = rule.internal_variant?.name || '';
                   const internalLabel = internalVar || internalProd;
 
-                  const codeTargetCount = targetCountByCode.get(rule.vendor_product_id.trim()) || 1;
+                  const codeTargetCount = targetCountByCode.get((rule.vendor_product_id || '').trim() || '__no_code__') || 1;
 
                   return (
                 <TableRow key={rule.id}>
-                  <TableCell className="font-medium">{rule.vendor_product_id}</TableCell>
+                  <TableCell className="font-medium">{rule.vendor_product_id || <span className="text-muted-foreground italic">（無代碼）</span>}</TableCell>
                   <TableCell>{rule.vendor_product_name || '-'}</TableCell>
                   <TableCell>{internalLabel}</TableCell>
                   <TableCell className="text-center">
@@ -460,7 +460,7 @@ export function MappedRulesList({ mappings, onDelete, onSave, onSetPrimary, isSa
             <Button variant="outline" onClick={() => setAddOpen(false)}>取消</Button>
             <Button
               onClick={handleAdd}
-              disabled={!addValues.vendor_product_id || !addValues.internal_product_id || isSaving}
+              disabled={!addValues.internal_product_id || isSaving}
             >
               {isSaving ? '儲存中...' : '確認新增'}
             </Button>

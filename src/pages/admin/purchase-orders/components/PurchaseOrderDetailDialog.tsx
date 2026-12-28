@@ -77,7 +77,7 @@ interface PurchaseOrderDetailDialogProps {
   onSaveVendorMapping?: (payload: {
     mappingId?: string;
     supplierId: string;
-    vendorProductId: string;
+    vendorProductId: string | null;
     vendorProductName: string | null;
     productId: string;
     variantId: string | null;

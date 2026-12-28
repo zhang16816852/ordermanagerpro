@@ -13,7 +13,7 @@ export interface SupplierImportConfig {
 export interface SupplierProductMapping {
   id: string;
   supplier_id: string;
-  vendor_product_id: string;
+  vendor_product_id: string | null;
   vendor_product_name: string | null;
   internal_product_id: string;
   internal_variant_id: string | null;
@@ -26,7 +26,7 @@ export interface SupplierProductMapping {
 
 export interface BatchMappingItem {
   supplier_id: string;
-  vendor_product_id: string;
+  vendor_product_id: string | null;
   vendor_product_name: string | null;
   internal_product_id: string;
   internal_variant_id: string | null;
@@ -96,9 +96,8 @@ export function useSupplierMappings(supplierId?: string) {
   });
 
   const saveMappingMutation = useMutation({
-    mutationFn: async (data: Partial<SupplierProductMapping> & { supplier_id: string, vendor_product_id: string }) => {
-      const vendorProductId = (data.vendor_product_id || '').trim();
-      if (!vendorProductId) throw new Error('廠商產品代號不可為空白');
+    mutationFn: async (data: Partial<SupplierProductMapping> & { supplier_id: string, vendor_product_id?: string | null }) => {
+      const vendorProductId = (data.vendor_product_id || '').trim() || null;
 
       const query = supabase.from('supplier_product_mappings') as any;
 
@@ -118,13 +117,18 @@ export function useSupplierMappings(supplierId?: string) {
       } else {
         let isPrimary = data.is_primary;
         if (isPrimary == null) {
-          // 新增且未勾選時：該料號完全沒有既有對照才自動成為主對照，
+          // 新增且未勾選時：該供應商+內部商品/變體完全沒有既有對照才自動成為主對照，
           // 否則視為新增第二個對照目標（次要）
-          const { data: sameCodeRows, error: countError } = await query
+          let sameCodeQuery = query
             .select('id')
             .eq('supplier_id', data.supplier_id)
-            .eq('vendor_product_id', vendorProductId)
-            .limit(1);
+            .eq('internal_product_id', data.internal_product_id);
+          if (data.internal_variant_id) {
+            sameCodeQuery = sameCodeQuery.eq('internal_variant_id', data.internal_variant_id);
+          } else {
+            sameCodeQuery = sameCodeQuery.is('internal_variant_id', null);
+          }
+          const { data: sameCodeRows, error: countError } = await sameCodeQuery.limit(1);
           if (countError) throw countError;
           isPrimary = !(sameCodeRows && sameCodeRows.length > 0);
         }
@@ -136,7 +140,7 @@ export function useSupplierMappings(supplierId?: string) {
         ? await query.update(payload).eq('id', data.id).select().single()
         : await query.insert(payload).select().single();
 
-      if (error) throw new Error(describeMappingError(error, vendorProductId));
+      if (error) throw new Error(describeMappingError(error, vendorProductId || ''));
       return result;
     },
     onSuccess: () => {
@@ -160,12 +164,18 @@ export function useSupplierMappings(supplierId?: string) {
       if (readError) throw readError;
       if (!row) throw new Error('對照關係不存在或已被刪除');
 
-      // 先取消同料號的其他主對照，再設本筆為主對照（順序不可顛倒，partial unique index 會擋）
-      const { error: clearError } = await query
+      // 先取消同內部商品/變體的其他主對照，再設本筆為主對照（順序不可顛倒，partial unique index 會擋）
+      let clearQuery = query
         .update({ is_primary: false })
         .eq('supplier_id', row.supplier_id)
-        .eq('vendor_product_id', row.vendor_product_id)
+        .eq('internal_product_id', row.internal_product_id)
         .neq('id', id);
+      if (row.internal_variant_id) {
+        clearQuery = clearQuery.eq('internal_variant_id', row.internal_variant_id);
+      } else {
+        clearQuery = clearQuery.is('internal_variant_id', null);
+      }
+      const { error: clearError } = await clearQuery;
       if (clearError) throw clearError;
 
       const { error: setError } = await query.update({ is_primary: true }).eq('id', id);
@@ -188,7 +198,7 @@ export function useSupplierMappings(supplierId?: string) {
 
       const normalized = items.map((item) => ({
         ...item,
-        vendor_product_id: item.vendor_product_id.trim(),
+        vendor_product_id: (item.vendor_product_id || '').trim(),
         vendor_product_name: item.vendor_product_name?.trim() || null,
         internal_variant_id: item.internal_variant_id ?? null,
       }));
@@ -282,7 +292,7 @@ export function useSupplierMappings(supplierId?: string) {
         }));
 
         const { error } = await query.upsert(rowsToUpsert, {
-          onConflict: 'supplier_id, vendor_product_id, internal_product_id, internal_variant_id',
+          onConflict: 'supplier_id, internal_product_id, internal_variant_id',
         });
 
         if (error) {
@@ -300,7 +310,7 @@ export function useSupplierMappings(supplierId?: string) {
             };
 
             const { error: singleError } = await query.upsert(singleRow, {
-              onConflict: 'supplier_id, vendor_product_id, internal_product_id, internal_variant_id',
+              onConflict: 'supplier_id, internal_product_id, internal_variant_id',
             });
 
             if (singleError) {
@@ -430,7 +440,7 @@ export function useEnsureVariantMappingMutation(supplierId?: string) {
   return useMutation({
     mutationFn: async (input: {
       supplier_id: string;
-      vendor_product_id: string;
+      vendor_product_id: string | null;
       vendor_product_name?: string | null;
       internal_product_id: string;
       internal_variant_id: string;

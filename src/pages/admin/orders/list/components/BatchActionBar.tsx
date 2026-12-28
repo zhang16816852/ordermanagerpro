@@ -105,6 +105,16 @@ export function BatchActionBar({
                 <Button
                   variant="secondary"
                   size="sm"
+                  onClick={onDirectShipOrders}
+                  disabled={isLoading}
+                  className="rounded-full shadow-inner active:scale-95 transition-colors duration-150"
+                >
+                  <Send className="h-4 w-4 mr-2" />
+                  轉銷貨單
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
                   onClick={onConvertToConsignment}
                   disabled={isLoading}
                   className="rounded-full shadow-inner active:scale-95 transition-colors duration-150"
@@ -347,6 +357,16 @@ export function BatchActionBar({
 
           {statusTab === 'pending' && viewMode === 'orders' && !isRep && (
             <>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={onDirectShipOrders}
+                disabled={isLoading}
+                className="snap-start shrink-0"
+              >
+                <Send className="h-4 w-4 mr-1.5" />
+                轉銷貨單
+              </Button>
               <Button
                 variant="secondary"
                 size="sm"

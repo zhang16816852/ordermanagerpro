@@ -74,10 +74,10 @@ export function BottomNav({ navItems }: BottomNavProps) {
       </nav>
 
       <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent side="bottom" className="p-0 max-h-[70vh] bg-sidebar border-sidebar-border">
+        <SheetContent side="bottom" className="p-0 h-[70vh] flex flex-col bg-sidebar border-sidebar-border">
           <SheetTitle className="sr-only">導覽選單</SheetTitle>
           <SheetDescription className="sr-only">存取系統的各個模組與功能</SheetDescription>
-          <div className="overflow-y-auto">
+          <div className="flex-1 min-h-0 overflow-y-auto">
             <SidebarNav navItems={navItems} onNavClick={() => setOpen(false)} />
           </div>
         </SheetContent>

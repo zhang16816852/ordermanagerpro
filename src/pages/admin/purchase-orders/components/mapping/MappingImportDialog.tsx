@@ -281,7 +281,7 @@ export function MappingImportDialog({
 
   /** 同一廠商代號可有多筆對照（多目標），因此改為列出全部既有對照 */
   const findExistingMappings = (vendorProductId: string) =>
-    existingMappings.filter(m => m.vendor_product_id.trim() === vendorProductId.trim());
+    existingMappings.filter(m => (m.vendor_product_id || '').trim() === vendorProductId.trim());
 
   /** 解析「主對照」欄位：是/否、true/false、Y/N、primary/secondary */
   const parsePrimaryFlag = (raw: unknown): boolean | undefined => {

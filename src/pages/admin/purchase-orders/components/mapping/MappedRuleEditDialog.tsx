@@ -14,7 +14,7 @@ interface MappedRuleEditDialogProps {
   onSave: (data: {
     id: string;
     supplier_id: string;
-    vendor_product_id: string;
+    vendor_product_id: string | null;
     vendor_product_name: string | null;
     internal_product_id: string;
     internal_variant_id: string | null;
@@ -36,7 +36,7 @@ export function MappedRuleEditDialog({ open, onOpenChange, rule, isSaving, onSav
 
   useEffect(() => {
     if (rule && open) {
-      setVendorProductId(rule.vendor_product_id);
+      setVendorProductId(rule.vendor_product_id || '');
       setVendorProductName(rule.vendor_product_name || '');
       setVendorUnitCost(rule.vendor_unit_cost?.toString() || '');
       setInternalProductId(rule.internal_product_id);
@@ -49,11 +49,11 @@ export function MappedRuleEditDialog({ open, onOpenChange, rule, isSaving, onSav
   if (!rule) return null;
 
   const handleSave = () => {
-    if (!vendorProductId.trim() || !internalProductId) return;
+    if (!internalProductId) return;
     onSave({
       id: rule.id,
       supplier_id: rule.supplier_id,
-      vendor_product_id: vendorProductId,
+      vendor_product_id: vendorProductId.trim() || null,
       vendor_product_name: vendorProductName || null,
       internal_product_id: internalProductId,
       internal_variant_id: internalVariantId,
@@ -71,7 +71,7 @@ export function MappedRuleEditDialog({ open, onOpenChange, rule, isSaving, onSav
         </DialogHeader>
         <div className="space-y-4 py-2">
           <div className="space-y-2">
-            <Label>廠商產品代號 *</Label>
+            <Label>廠商產品代號（選填，無代碼可留空）</Label>
             <Input
               value={vendorProductId}
               onChange={(e) => setVendorProductId(e.target.value)}

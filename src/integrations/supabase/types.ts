@@ -6220,7 +6220,7 @@ export type Database = {
           is_primary: boolean
           supplier_id: string
           updated_at: string | null
-          vendor_product_id: string
+          vendor_product_id: string | null
           vendor_product_name: string | null
           vendor_unit_cost: number | null
         }
@@ -6233,7 +6233,7 @@ export type Database = {
           is_primary?: boolean
           supplier_id: string
           updated_at?: string | null
-          vendor_product_id: string
+          vendor_product_id?: string | null
           vendor_product_name?: string | null
           vendor_unit_cost?: number | null
         }
@@ -6245,7 +6245,7 @@ export type Database = {
           is_primary?: boolean
           supplier_id?: string
           updated_at?: string | null
-          vendor_product_id?: string
+          vendor_product_id?: string | null
           vendor_product_name?: string | null
           vendor_unit_cost?: number | null
         }
@@ -7217,6 +7217,10 @@ export type Database = {
         Args: { p_apply?: boolean; p_purchase_order_id: string }
         Returns: Json
       }
+      batch_order_purchase_orders: {
+        Args: { p_order_ids: string[] }
+        Returns: Json
+      }
       batch_upsert_product_options: {
         Args: {
           p_groups: Json
@@ -7430,6 +7434,48 @@ export type Database = {
         }
         Returns: Json
       }
+      create_repair_order_with_items: {
+        Args: {
+          p_assigned_to: string
+          p_checklists: Json
+          p_created_by: string
+          p_customer_email: string
+          p_customer_name: string
+          p_customer_notes: string
+          p_customer_phone: string
+          p_device_lock_type: string
+          p_device_model_id: string
+          p_device_passcode: string
+          p_device_passcode_pattern: string
+          p_discount: number
+          p_items: Json
+          p_order_date: string
+          p_source_store_id: string
+          p_status: string
+          p_store_id: string
+        }
+        Returns: Json
+      }
+      create_repair_part_with_product: {
+        Args: {
+          p_category_ids: string[]
+          p_create_product: boolean
+          p_default_unit_cost: number
+          p_default_unit_price: number
+          p_description: string
+          p_device_model_id: string
+          p_device_model_ids: string[]
+          p_is_active: boolean
+          p_links: Json
+          p_name: string
+          p_sort_order: number
+          p_spec_values: Json
+          p_supplier_id: string
+          p_variants?: Json
+          p_version: string
+        }
+        Returns: Json
+      }
       deduct_repair_part_stock: {
         Args: {
           p_created_by: string
@@ -7487,6 +7533,7 @@ export type Database = {
         Args: { p_repair_order_id: string }
         Returns: Json
       }
+      delete_repair_part_if_safe: { Args: { p_part_id: string }; Returns: Json }
       delete_sales_note: { Args: { p_sales_note_id: string }; Returns: Json }
       delete_shipment: { Args: { p_shipment_id: string }; Returns: Json }
       delete_variant_if_safe: { Args: { p_variant_id: string }; Returns: Json }
@@ -7568,6 +7615,10 @@ export type Database = {
       }
       get_bound_variant_ids: {
         Args: { p_variant_id: string }
+        Returns: string[]
+      }
+      get_own_warehouse_ids: {
+        Args: Record<PropertyKey, never>
         Returns: string[]
       }
       get_po_codes_for_order_items: {
@@ -7810,6 +7861,10 @@ export type Database = {
           unit_cost: number
         }[]
       }
+      list_repair_parts_with_stock: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       list_repair_source_stores: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -8016,6 +8071,7 @@ export type Database = {
         Args: { p_id: string; p_new_name: string }
         Returns: Json
       }
+      reorder_product_images: { Args: { p_image_ids: string[] }; Returns: Json }
       reorder_purchase_order_items: {
         Args: { p_items: Json }
         Returns: undefined
@@ -8261,6 +8317,10 @@ export type Database = {
         }
         Returns: Json
       }
+      transition_repair_status: {
+        Args: { p_actor?: string; p_new_status: string; p_order_id: string }
+        Returns: Json
+      }
       unlink_orders_from_purchase_order: {
         Args: { p_order_ids: string[]; p_purchase_order_id: string }
         Returns: Json
@@ -8354,6 +8414,10 @@ export type Database = {
       upsert_repair_checklist_library: {
         Args: { p_category: string; p_item_name: string }
         Returns: undefined
+      }
+      upsert_repair_part_links: {
+        Args: { p_links: Json; p_part_id: string }
+        Returns: Json
       }
       upsert_sales_note_deletion_movement: {
         Args: {
@@ -8606,3 +8670,7 @@ export const Constants = {
     },
   },
 } as const
+
+
+Logs:
+length: 267411

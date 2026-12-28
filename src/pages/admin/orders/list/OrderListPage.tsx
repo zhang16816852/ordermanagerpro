@@ -445,6 +445,13 @@ export default function AdminOrderList() {
         purchasedByOrderKey={purchasedByOrderKey}
         poOverByOrderKey={poOverByOrderKey}
         onCreated={() => {
+          // 轉採購單後，將來源訂單自動轉為處理中（pending → processing）
+          const sourceOrderIds = Array.from(new Set(
+            poItemsSource.flatMap((it: any) => it.sourceOrderIds || [])
+          ));
+          if (sourceOrderIds.length > 0) {
+            confirmOrdersMutation.mutate(sourceOrderIds);
+          }
           setSelectedAggregateItems(new Map());
           setSelectedOrderIds(new Set());
           setConvertToPOOpen(false);
