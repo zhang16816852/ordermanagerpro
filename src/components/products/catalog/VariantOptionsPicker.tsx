@@ -253,18 +253,15 @@ export function VariantOptionsPicker({ product, onVariantSelect, onSelectionChan
         const filtered = q
             ? vals.filter(v => (v.label || '').toLowerCase().includes(q))
             : vals;
-        // 已選置頂，其次可用，最後不可用
+        // 固定按名稱排序，不因選取而跳動；可用優先、不可用後置
         const sel = selectedOptions[key];
         return [...filtered].sort((a, b) => {
             const aKey = a.id || a.label;
             const bKey = b.id || b.label;
-            const aSel = sel === aKey ? 0 : 1;
-            const bSel = sel === bKey ? 0 : 1;
-            if (aSel !== bSel) return aSel - bSel;
             const aAvail = isOptionAvailable(key, aKey) ? 0 : 1;
             const bAvail = isOptionAvailable(key, bKey) ? 0 : 1;
             if (aAvail !== bAvail) return aAvail - bAvail;
-            return 0;
+            return (a.label || '').localeCompare(b.label || '', 'zh-Hant');
         });
     };
 
@@ -301,30 +298,12 @@ export function VariantOptionsPicker({ product, onVariantSelect, onSelectionChan
                                 />
                             </div>
                         )}
-                        {isModelDim(key) && modelSeriesMap.size > 0 ? (
+                        {isModelDim(key) ? (
                             <div className="space-y-3">
-                                {groupModelValues(available).map(([series, sValues]) => (
-                                    <div key={series} className="space-y-1.5">
-                                        <div className="text-[11px] font-medium text-muted-foreground/80 px-1">
-                                            {series} <span className="text-[10px] opacity-60">({sValues.length})</span>
-                                        </div>
-                                        {renderPills(sValues, true)}
-                                    </div>
-                                ))}
+                                {renderPills(available, true)}
                                 {unavailable.length > 0 && (
-                                    <div className="pt-1">
-                                        <button
-                                            type="button"
-                                            className="text-[11px] text-muted-foreground hover:text-foreground"
-                                            onClick={() => setShowUnavailable(prev => ({ ...prev, [key]: !showUnavail }))}
-                                        >
-                                            {showUnavail ? '收合' : '展開'} 不可用 ({unavailable.length})
-                                        </button>
-                                        {showUnavail && (
-                                            <div className="flex flex-wrap gap-2 mt-1.5 opacity-40">
-                                                {unavailable.map(val => renderPill(key, val, true))}
-                                            </div>
-                                        )}
+                                    <div className="flex flex-wrap gap-2 mt-1.5 opacity-40">
+                                        {unavailable.map(val => renderPill(key, val, true))}
                                     </div>
                                 )}
                             </div>
@@ -332,19 +311,8 @@ export function VariantOptionsPicker({ product, onVariantSelect, onSelectionChan
                             <>
                                 {renderPills(available, wide)}
                                 {unavailable.length > 0 && (
-                                    <div className="pt-1">
-                                        <button
-                                            type="button"
-                                            className="text-[11px] text-muted-foreground hover:text-foreground"
-                                            onClick={() => setShowUnavailable(prev => ({ ...prev, [key]: !showUnavail }))}
-                                        >
-                                            {showUnavail ? '收合' : '展開'} 不可用 ({unavailable.length})
-                                        </button>
-                                        {showUnavail && (
-                                            <div className="flex flex-wrap gap-2 mt-1.5 opacity-40">
-                                                {unavailable.map(val => renderPill(key, val, wide))}
-                                            </div>
-                                        )}
+                                    <div className="flex flex-wrap gap-2 mt-1.5 opacity-40">
+                                        {unavailable.map(val => renderPill(key, val, wide))}
                                     </div>
                                 )}
                             </>

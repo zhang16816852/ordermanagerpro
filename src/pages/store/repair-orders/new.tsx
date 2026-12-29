@@ -177,6 +177,7 @@ export default function StoreRepairOrderForm() {
     status,
     assigned_to: assignedTo && assignedTo !== '__open__' ? assignedTo : null,
     store_id: storeId || null,
+    source_store_id: storeId || null,
     order_date: orderDate,
   });
 
@@ -401,8 +402,8 @@ export default function StoreRepairOrderForm() {
           mode="store"
           suggestions={checklistSuggestions}
           onUpdate={updateBlock}
-          onAddBlock={addBlock}
-          onRemoveBlock={removeBlock}
+          onAddBlock={isEdit ? undefined : addBlock}
+          onRemoveBlock={isEdit ? undefined : removeBlock}
         />
       ))}
 

@@ -19,6 +19,7 @@ import { EntryPrefill } from '@/pages/admin/accounting/components/EntryForm';
 import { RepairReceipt } from './RepairReceipt';
 import { RepairInfoCards } from './RepairInfoCards';
 import { RepairItemsSection } from './RepairItemsSection';
+import { isRepairPart } from '@/utils/repairItem';
 import { RepairSidebar } from './RepairSidebar';
 
 const STATUS_STEPS = REPAIR_ORDER_STATUS_STEPS;
@@ -138,17 +139,19 @@ export default function AdminRepairOrderDetail() {
 
   const currentStepIndex = STATUS_STEPS.indexOf(order.status);
   const items = [...(order.items || [])].sort((a: any, b: any) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+  const hasItems = items.length > 0;
   const calculatedPartsCost = items
     .filter((i: any) => i.item_type === 'part' || (!i.item_type && !!(i.product_id || i.variant_id)))
     .reduce((s: number, i: any) => s + ((i.unit_cost || 0) * (i.quantity || 1)), 0);
-  const totalPartsCost = calculatedPartsCost || order.parts_cost || 0;
+  // 僅在有品項時採用即時計算值；無品項時才回退 stored 值（避免 0 || stored 誤取舊值）
+  const totalPartsCost = hasItems ? calculatedPartsCost : (order.parts_cost || 0);
   const calculatedTotalPrice = items.reduce((s: number, i: any) => s + ((i.unit_price || 0) * (i.quantity || 1)), 0);
-  const totalPrice = calculatedTotalPrice || order.total_price || 0;
+  const totalPrice = hasItems ? calculatedTotalPrice : (order.total_price || 0);
   const finalPrice = totalPrice - (order.discount || 0);
   const profit = finalPrice - totalPartsCost;
   const profitPercent = finalPrice > 0 ? ((profit / finalPrice) * 100).toFixed(1) : '0';
   const hasUndeductedParts = items.some((i: any) => {
-    const isP = i.item_type === 'part' || (!i.item_type && !!(i.product_id || i.variant_id || i.repair_part?.repair_part_variants?.length));
+    const isP = isRepairPart(i);
     const { productId } = resolveProductVariant(i);
     return isP && !i.is_stock_deducted && productId;
   });

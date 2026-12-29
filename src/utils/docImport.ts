@@ -532,3 +532,22 @@ export const IMPORT_QUERY_KEYS: Record<DocImportKind, string[]> = {
   consignment: ['consignment-orders', 'consignment-source-orders', 'admin-orders', 'inventory-list'],
   purchase: ['purchase-orders', 'purchase-order', 'inventory-list', 'suppliers'],
 };
+
+// ---- 共用日期 helpers（供所有 import dialog 使用） ----
+
+export const DATE_ISSUE_LABELS: Record<ImportDateIssue['field'], string> = {
+  order_date: '採購日期',
+  expected_date: '預計到貨日',
+  shipped_date: '出貨日期',
+};
+
+export const EDITABLE_DATE_FIELDS: ImportDateIssue['field'][] = ['order_date', 'expected_date'];
+
+/** '2026-09-01' → 本地 Date。不可用 new Date('2026-09-01')（UTC midnight，負時區會退一天） */
+export function parseIsoLocal(value: string | undefined): Date | undefined {
+  if (!value) return undefined;
+  const m = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return undefined;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return Number.isNaN(d.getTime()) ? undefined : d;
+}

@@ -5,7 +5,7 @@ import { DialogFooter } from '@/components/ui/dialog';
 import { PurchaseOrderItem } from '../types';
 import { useWarehouses } from "@/pages/admin/inventory/hooks/useWarehouses";
 import { LotInputFields } from '@/components/purchase/LotInputFields';
-import { LotInput, TrackingMode, trackingModeOf, isLotValid } from '@/utils/lotTracking';
+import { LotInput, TrackingMode, trackingModeOf, isLotValid, isReceiveValid } from '@/utils/lotTracking';
 import { toast } from 'sonner';
 
 interface ReceiveFormProps {
@@ -101,7 +101,8 @@ export function ReceiveForm({
       <DialogFooter>
         <Button
           onClick={handleSubmit}
-          disabled={isLoading}
+          disabled={isLoading || !isReceiveValid(items as any, quantities as any, lots as any)}
+          title={!isReceiveValid(items as any, quantities as any, lots as any) ? '請先輸入序號/批號' : undefined}
         >
           {isLoading ? '處理中...' : '確認收貨'}
         </Button>

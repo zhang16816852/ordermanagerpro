@@ -370,6 +370,7 @@ export default function AdminRepairOrderForm() {
     discount: block.discount,
     deposit: block.deposit,
     store_id: sourceStoreId || null,
+    source_store_id: sourceStoreId || null,
     order_date: orderDate,
     created_by: user?.id,
   });
@@ -600,8 +601,8 @@ export default function AdminRepairOrderForm() {
               mode="admin"
               suggestions={checklistSuggestions}
               onUpdate={updateBlock}
-              onAddBlock={addBlock}
-              onRemoveBlock={removeBlock}
+              onAddBlock={isEdit ? undefined : addBlock}
+              onRemoveBlock={isEdit ? undefined : removeBlock}
               onCreatePart={openCreatePart}
               onEditPart={openEditPart}
               onRequestPurchase={handleRequestPurchase}
@@ -631,8 +632,8 @@ export default function AdminRepairOrderForm() {
             mode="admin"
             suggestions={checklistSuggestions}
             onUpdate={updateBlock}
-            onAddBlock={addBlock}
-            onRemoveBlock={removeBlock}
+            onAddBlock={isEdit ? undefined : addBlock}
+            onRemoveBlock={isEdit ? undefined : removeBlock}
             onCreatePart={openCreatePart}
             onEditPart={openEditPart}
             onRequestPurchase={handleRequestPurchase}

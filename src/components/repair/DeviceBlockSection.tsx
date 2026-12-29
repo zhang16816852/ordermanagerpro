@@ -19,8 +19,8 @@ export interface DeviceBlockSectionProps {
   collapsed?: boolean;
   suggestions: { appearance: string[]; functional: string[] };
   onUpdate: (block: DeviceBlock) => void;
-  onAddBlock: () => void;
-  onRemoveBlock: (key: string) => void;
+  onAddBlock?: () => void;
+  onRemoveBlock?: (key: string) => void;
   onCreatePart?: (deviceModelId: string | null, blockKey?: string) => void;
   onEditPart?: (repairPartId: string) => void;
   onNavigateToPurchase?: () => void;
@@ -50,7 +50,7 @@ export function DeviceBlockSection({
       <CardHeader className="flex flex-row items-center justify-between gap-2">
         <DeviceBlockCardTitle block={block} index={index} models={models} />
         <div className="flex items-center gap-1">
-          {showRemove && (
+          {showRemove && onRemoveBlock && (
             <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => onRemoveBlock(block.key)} aria-label="移除裝置區塊">
               <Trash2 className="h-4 w-4" />
             </Button>
@@ -130,7 +130,7 @@ export function DeviceBlockSection({
           <FeesFieldsSection block={block} onChange={onUpdate} mode={mode} />
         </>
       )}
-      {index === total - 1 && (
+      {index === total - 1 && onAddBlock && (
         <CardContent className="pt-0">
           <Button variant="outline" className="w-full" onClick={onAddBlock}>
             <Plus className="h-4 w-4 mr-1" />

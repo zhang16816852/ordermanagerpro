@@ -32,7 +32,7 @@ import { EntryDialog } from '@/pages/admin/accounting/components/EntryDialog';
 import { EntryPrefill } from '@/pages/admin/accounting/components/EntryForm';
 import { useAccounting } from '@/pages/admin/accounting/hooks/useAccounting';
 import { LotInputFields } from '@/components/purchase/LotInputFields';
-import { LotInput, TrackingMode, trackingModeOf, isLotValid } from '@/utils/lotTracking';
+import { LotInput, TrackingMode, trackingModeOf, isLotValid, invalidReceiveItems, isReceiveValid } from '@/utils/lotTracking';
 
 export interface RepairPurchaseDialogProps {
   open: boolean;
@@ -202,15 +202,18 @@ export function RepairPurchaseDialog({
 
       // 直接收貨時，序號/批號追蹤品項的批次資料必須齊全
       if (directReceive) {
-        const invalidItem = itemsToOrder.find(item => {
-          const tracking = trackingOf(item);
-          if (tracking === 'none') return false;
-          return !isLotValid(lots[item.itemId] || null, tracking, item.quantity);
-        });
+        const receiveLines = itemsToOrder.map(item => ({
+          id: item.itemId,
+          received_quantity: 0,
+          variant: { tracking_mode: trackingOf(item) },
+        }));
+        const quantities = Object.fromEntries(itemsToOrder.map(item => [item.itemId, item.quantity]));
+        const invalidItem = invalidReceiveItems(receiveLines, quantities, lots)[0];
         if (invalidItem) {
-          toast.error(invalidItem.partName
-            ? `「${invalidItem.partName}」需輸入${trackingOf(invalidItem) === 'serial' ? '序號（每支一列）' : '批號'}`
-            : `品項需輸入${trackingOf(invalidItem) === 'serial' ? '序號（每支一列）' : '批號'}`);
+          const src = itemsToOrder.find(i => i.itemId === invalidItem.id)!;
+          toast.error(src.partName
+            ? `「${src.partName}」需輸入${trackingOf(src) === 'serial' ? '序號（每支一列）' : '批號'}`
+            : `品項需輸入${trackingOf(src) === 'serial' ? '序號（每支一列）' : '批號'}`);
           return;
         }
       }
@@ -572,7 +575,11 @@ export function RepairPurchaseDialog({
           </Button>
           <Button
             onClick={handleCreatePurchaseOrder}
-            disabled={isSubmitting || selectedCount === 0 || !supplierId}
+            disabled={isSubmitting || selectedCount === 0 || !supplierId || (directReceive && !isReceiveValid(
+              purchaseItems.filter(i => i.selected).map(item => ({ id: item.itemId, received_quantity: 0, variant: { tracking_mode: trackingOf(item) } })),
+              Object.fromEntries(purchaseItems.filter(i => i.selected).map(item => [item.itemId, item.quantity])),
+              lots,
+            ))}
             className="gap-1.5"
           >
             {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}

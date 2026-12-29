@@ -36,6 +36,11 @@ import {
 import { getErrorMessage } from '@/lib/errorMessages';
 import { formatCurrency } from '@/lib/formatters';
 import { cn } from '@/lib/utils';
+import {
+  DATE_ISSUE_LABELS, DATE_OVERRIDE_KEY, EDITABLE_DATE_FIELDS, parseIsoLocal,
+  toNumberOrUndef, toIntOrUndef, itemAmount, groupAmount, itemLabel, itemErrors,
+  ambiguousCodesOf, MATCH_VIA_LABEL, type MappingCodeStat,
+} from './purchaseDocImportUtils';
 import { ImportVariantPicker } from './ImportVariantPicker';
 import { PurchaseImportSidebar } from './PurchaseImportSidebar';
 import { useEnsureVariantMappingMutation } from '../hooks/useSupplierMappings';
@@ -68,29 +73,9 @@ interface GroupEdit {
   shippedDate?: string;
 }
 
-const DATE_ISSUE_LABELS: Record<ImportDateIssue['field'], string> = {
-  order_date: '採購日期',
-  expected_date: '預計到貨日',
-  shipped_date: '出貨日期',
-};
 
-const DATE_OVERRIDE_KEY: Record<ImportDateIssue['field'], keyof GroupEdit> = {
-  order_date: 'orderDate',
-  expected_date: 'expectedDate',
-  shipped_date: 'shippedDate',
-};
 
-/** 本對話框可手動選取的日期欄（其餘欄位的問題需回檔案修正） */
-const EDITABLE_DATE_FIELDS: ImportDateIssue['field'][] = ['order_date', 'expected_date'];
 
-/** '2026-09-01' → 本地 Date。不可用 new Date('2026-09-01')（UTC midnight，負時區會退一天） */
-function parseIsoLocal(value: string | undefined): Date | undefined {
-  if (!value) return undefined;
-  const m = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (!m) return undefined;
-  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-  return Number.isNaN(d.getTime()) ? undefined : d;
-}
 
 /** 預覽表的日期欄：可點擊手動選日期；解析失敗時顯示原始值並標紅 */
 function ImportDateCell({
@@ -388,27 +373,9 @@ function ImportItemsEditor({
   );
 }
 
-/** 空字串視為「未填」（undefined），避免空欄位被當成 0 或 NaN 送出 */
-function toNumberOrUndef(value: string): number | undefined {
-  if (value.trim() === '') return undefined;
-  const n = Number(value);
-  return Number.isFinite(n) ? n : undefined;
-}
 
-function toIntOrUndef(value: string): number | undefined {
-  const n = toNumberOrUndef(value);
-  return n === undefined ? undefined : Math.trunc(n);
-}
 
-/** 比對來源標籤（與後端 _po_resolve_item 的解析順序同名） */
-const MATCH_VIA_LABEL: Record<NonNullable<ImportMatchResult['via']>, string> = {
-  manual: '手動指定',
-  mapping: '供應商對照',
-  variant_sku: '變體 SKU',
-  product_code_or_name: '產品代碼／名稱',
-  variant_name: '變體名稱',
-  product_name: '產品名稱',
-};
+
 
 const STATUS_OPTIONS = [
   { value: 'draft', label: '草稿（draft）' },
@@ -427,59 +394,16 @@ const STATUS_LABELS: Record<string, string> = {
   cancelled: '已取消',
 };
 
-type MappingCodeStat = { total: number; primaryCount: number };
 
-// 與伺服端 _po_resolve_item 的 ambiguous 定義一致：同料號多筆對照且無主對照。
-// 伺服端此時仍會依「最近更新的對照」決定性選一筆（非錯誤），故前端僅提示。
-function ambiguousCodesOf(
-  items: ImportItemRow[],
-  stats: Map<string, MappingCodeStat>,
-): string[] {
-  const hits = new Set<string>();
-  for (const it of items) {
-    const code = it.vendor_product_id?.trim();
-    if (!code) continue;
-    const stat = stats.get(code);
-    if (stat && stat.total > 1 && stat.primaryCount === 0) hits.add(code);
-  }
-  return Array.from(hits);
-}
 
 /** 單一品項小計 = 數量 × 單價（缺值視為 0，避免 NaN 顯示於表格） */
-function itemAmount(item: ImportItemRow): number {
-  return (item.quantity || 0) * (item.unit_cost || 0);
-}
 
-function groupAmount(items: ImportItemRow[]): number {
-  return items.reduce((sum, it) => sum + itemAmount(it), 0);
-}
 
 /**
  * 逐品項檢查（建立前可修正）。供應商欄已由群組層檢查，此處只管品項自身的可匯入性。
  * 至少要有 SKU／廠商料號／品名之一，否則伺服端無法解析商品。
  */
-function itemErrors(item: ImportItemRow, rowIndex: number): string[] {
-  const errs: string[] = [];
-  const label = item.vendor_product_id?.trim() || item.vendor_product_name?.trim() || item.sku?.trim() || item.name?.trim();
-  if (!label) errs.push(`第 ${rowIndex + 1} 個品項未填 SKU／品名／廠商料號／廠商品名，無法對應商品`);
-  const qty = item.quantity;
-  if (qty === undefined || qty === null || !Number.isFinite(qty)) {
-    errs.push(`「${label ?? rowIndex + 1}」缺少數量`);
-  } else if (!Number.isInteger(qty)) {
-    errs.push(`「${label ?? rowIndex + 1}」數量 ${qty} 必須是整數`);
-  } else if (qty <= 0) {
-    errs.push(`「${label ?? rowIndex + 1}」數量必須大於 0`);
-  }
-  const cost = item.unit_cost;
-  if (cost !== undefined && cost !== null && (!Number.isFinite(cost) || cost < 0)) {
-    errs.push(`「${label ?? rowIndex + 1}」單價不可為負數`);
-  }
-  return errs;
-}
 
-function itemLabel(item: ImportItemRow): string {
-  return item.vendor_product_id?.trim() || item.sku?.trim() || item.name?.trim() || '（未命名品項）';
-}
 
 export function PurchaseDocImportDialog({
   open, onOpenChange, suppliers, defaultSupplierId, onImported, mode = 'purchase',

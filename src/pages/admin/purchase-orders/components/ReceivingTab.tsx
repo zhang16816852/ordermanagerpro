@@ -12,7 +12,7 @@ import { getErrorMessage } from '@/lib/errorMessages';
 import { useWarehouses } from "@/pages/admin/inventory/hooks/useWarehouses";
 import { formatCurrency } from '@/lib/formatters';
 import { LotInputFields } from '@/components/purchase/LotInputFields';
-import { LotInput, TrackingMode, trackingModeOf, isLotValid } from '@/utils/lotTracking';
+import { LotInput, TrackingMode, trackingModeOf, isLotValid, isReceiveValid } from '@/utils/lotTracking';
 
 interface ReceivingItem {
   id: string;
@@ -292,8 +292,9 @@ export function ReceivingTab() {
                 <div className="flex justify-end mt-4">
                   <Button
                     onClick={() => handleReceive(po)}
-                    disabled={receiveMutation.isPending}
+                    disabled={receiveMutation.isPending || !isReceiveValid(po.items, quantities, lots)}
                     className="bg-green-600 hover:bg-green-700"
+                    title={!isReceiveValid(po.items, quantities, lots) ? '請先輸入序號/批號' : undefined}
                   >
                     <Check className="h-4 w-4 mr-1" aria-hidden="true" />
                     {receiveMutation.isPending ? '處理中...' : '確認收貨'}

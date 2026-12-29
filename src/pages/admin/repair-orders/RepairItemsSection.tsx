@@ -3,6 +3,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { DollarSign, Edit, Package, Truck, PackageCheck, Loader2 } from 'lucide-react';
 import { formatCurrency } from '@/lib/formatters';
+import { isRepairPart, repairItemName } from '@/utils/repairItem';
 
 
 interface RepairItemsSectionProps {
@@ -91,10 +92,8 @@ export function RepairItemsSection({
                 </tr>
               ) : (
                 items.map((item: any, idx: number) => {
-                  const isPart = item.item_type === 'part' || (!item.item_type && !!(item.product_id || item.variant_id));
-                  const itemName = (isPart
-                    ? (item.part_name || item.variant?.name || (item.product?.name ? `${item.product.name}${item.variant?.name ? ` - ${item.variant.name}` : ''}` : '') || item.service_name)
-                    : (item.service_name || item.part_name)) || '未命名項目';
+                  const isPart = isRepairPart(item);
+                  const itemName = repairItemName(item);
 
                   const isDeductingThis = deductingItemId === item.id;
 

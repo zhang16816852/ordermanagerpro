@@ -736,33 +736,15 @@ export function usePurchaseOrders(viewingOrderId?: string, filters?: PurchaseOrd
   const batchOrderMutation = useMutation({
     mutationFn: async (orderIds: string[]) => {
       if (orderIds.length === 0) return { done: 0, skipped: 0 };
-      const headers = await loadPoHeaders(orderIds);
-      const headerOf = new Map(headers.map((h) => [h.id, h]));
-
-      let done = 0;
-      let skipped = 0;
-      // 逐張送，避免單一張的守門錯誤讓整批失敗；update_purchase_order_with_items
-      // 為單張交易，無法用同一個 p_items 批次提交。
-      for (const id of orderIds) {
-        const header = headerOf.get(id);
-        if (!header || header.status !== 'draft') {
-          skipped += 1;
-          continue;
-        }
-        try {
-          await rpcUpdatePurchaseOrder({
-            p_purchase_order_id: id,
-            p_items: [],
-            p_deleted_item_ids: [],
-            p_status: 'ordered',
-          });
-          done += 1;
-        } catch (e) {
-          skipped += 1;
-          console.warn('批次下單失敗', id, e);
-        }
-      }
-      return { done, skipped };
+      // 原子批次下單：單一交易內批次 UPDATE，避免部分成功
+      const { data, error } = await (supabase as any).rpc('batch_order_purchase_orders', {
+        p_order_ids: orderIds,
+      });
+      if (error) throw error;
+      const res = data as { ok?: boolean; reason?: string; done?: number; skipped?: number } | null;
+      if (res && res.ok === false) throw new Error(res.reason || '批次下單失敗');
+      const r = res as { ok?: boolean; reason?: string; done?: number; skipped?: number; skipped_ids?: string[] } | null;
+      return { done: r?.done ?? 0, skipped: r?.skipped ?? 0, skippedIds: r?.skipped_ids ?? [] };
     },
     onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: ['purchase-orders'] });

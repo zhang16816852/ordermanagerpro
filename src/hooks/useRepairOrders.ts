@@ -149,8 +149,13 @@ export function useRepairOrders(storeId?: string | null) {
 
   const acceptAndStartMutation = useMutation({
     mutationFn: async ({ id, userId }: { id: string; userId: string }) => {
+      // 先走伺服器端守門的狀態轉移（pending → diagnosing），再回寫接案人
+      const { data: tr, error: trErr } = await (supabase as any).rpc('transition_repair_status', { p_order_id: id, p_new_status: 'diagnosing', p_actor: userId });
+      if (trErr) throw trErr;
+      const t = tr as { ok?: boolean; reason?: string } | null;
+      if (t && t.ok === false) throw new Error(t.reason || '狀態轉移失敗');
       const { data, error } = await (supabase as any).from('repair_orders')
-        .update({ assigned_to: userId, status: 'diagnosing' })
+        .update({ assigned_to: userId })
         .eq('id', id)
         .select()
         .single();
@@ -171,8 +176,12 @@ export function useRepairOrders(storeId?: string | null) {
 
   const deliverMutation = useMutation({
     mutationFn: async (id: string) => {
+      const { data: tr, error: trErr } = await (supabase as any).rpc('transition_repair_status', { p_order_id: id, p_new_status: 'delivered' });
+      if (trErr) throw trErr;
+      const t = tr as { ok?: boolean; reason?: string } | null;
+      if (t && t.ok === false) throw new Error(t.reason || '狀態轉移失敗');
       const { data, error } = await (supabase as any).from('repair_orders')
-        .update({ status: 'delivered', delivered_at: new Date().toISOString() })
+        .update({ delivered_at: new Date().toISOString() })
         .eq('id', id)
         .select()
         .single();

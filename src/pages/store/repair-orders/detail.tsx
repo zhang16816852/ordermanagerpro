@@ -8,6 +8,7 @@ import { ArrowLeft, Smartphone, User, DollarSign, Printer } from 'lucide-react';
 import { useRepairOrderDetail, useRepairOrders, useRepairAssigneeMap } from '@/hooks/useRepairOrders';
 import { REPAIR_ORDER_STATUS_LABELS, REPAIR_ORDER_STATUS_COLORS, REPAIR_ITEM_TYPE_LABELS } from '@/types/repair';
 import { formatDate, formatCurrency } from '@/lib/formatters';
+import { isRepairPart, repairItemName } from '@/utils/repairItem';
 
 
 export default function StoreRepairOrderDetail() {
@@ -21,7 +22,7 @@ export default function StoreRepairOrderDetail() {
   if (!order) return <div className="p-8 text-center text-muted-foreground">維修單不存在</div>;
 
   const items = [...(order.items || [])].sort((a: any, b: any) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
-  const totalPartsCost = items.filter((i: any) => i.item_type === 'part' || (!i.item_type && !!(i.product_id || i.variant_id))).reduce((s: number, i: any) => s + ((i.unit_cost || 0) * (i.quantity || 1)), 0);
+  const totalPartsCost = items.filter((i: any) => isRepairPart(i)).reduce((s: number, i: any) => s + ((i.unit_cost || 0) * (i.quantity || 1)), 0);
   const calculatedTotalPrice = items.reduce((s: number, i: any) => s + ((i.unit_price || 0) * (i.quantity || 1)), 0);
   const totalPrice = calculatedTotalPrice || order.total_price || 0;
   const finalPrice = totalPrice - (order.discount || 0);
@@ -197,10 +198,8 @@ export default function StoreRepairOrderDetail() {
                     </tr>
                   ) : (
                     items.map((item: any, idx: number) => {
-                      const isPart = item.item_type === 'part' || (!item.item_type && !!(item.product_id || item.variant_id));
-                      const itemName = (isPart
-                        ? (item.part_name || item.variant?.name || (item.product?.name ? `${item.product.name}${item.variant?.name ? ` - ${item.variant.name}` : ''}` : '') || item.service_name)
-                        : (item.service_name || item.part_name)) || '未命名項目';
+                      const isPart = isRepairPart(item);
+                      const itemName = repairItemName(item);
 
                       return (
                         <tr key={item.id || idx} className="border-b last:border-0 hover:bg-muted/20 transition-colors">
