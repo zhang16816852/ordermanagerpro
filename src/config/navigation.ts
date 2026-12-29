@@ -61,6 +61,7 @@ export const adminNavItems: NavItem[] = [
       { title: '產品列表', href: '/admin/products?tab=list', icon: PackageSearch },
       { title: '變體管理', href: '/admin/products?tab=variants', icon: Layers },
       { title: '顏色管理', href: '/admin/products?tab=colors', icon: Layers },
+      { title: '圖片資料庫', href: '/admin/media', icon: PackageSearch },
     ],
   },
   {

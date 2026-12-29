@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect } from "react";
 import { cn } from "@/lib/utils";
 import { ImageIcon, ChevronLeft, ChevronRight } from "lucide-react";
 import type { ProductImage } from "@/components/products/images/ProductImageManager";
+import { imageStorageService } from "@/services/imageStorageService";
 
 interface ImageGalleryProps {
     images: ProductImage[];
@@ -34,10 +35,12 @@ export function ImageGallery({ images, coverUrl }: ImageGalleryProps) {
         <div className="space-y-2">
             <div className="aspect-square bg-muted rounded-lg overflow-hidden border relative group">
                 <img
-                    src={allImages[activeIndex]?.url}
+                    src={imageStorageService.transformUrl(allImages[activeIndex]?.url, { width: 800, quality: 80 }) || allImages[activeIndex]?.url}
                     alt="產品圖片"
                     width={400}
                     height={400}
+                    loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-cover"
                 />
                 {allImages.length > 1 && (
@@ -79,7 +82,7 @@ export function ImageGallery({ images, coverUrl }: ImageGalleryProps) {
                             )}
                             onClick={() => setActiveIndex(i)}
                         >
-                            <img src={img.url} alt="" width={56} height={56} className="w-full h-full object-cover" />
+                            <img src={imageStorageService.transformUrl(img.url, { width: 112, quality: 80 }) || img.url} alt="" width={56} height={56} loading="lazy" decoding="async" className="w-full h-full object-cover" />
                         </button>
                     ))}
                 </div>

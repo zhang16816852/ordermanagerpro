@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { calculatePriceRange } from "@/utils/priceUtils";
 import { Package, Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { imageStorageService } from "@/services/imageStorageService";
 
 interface ProductCardProps {
   product: ProductWithPricing;
@@ -26,10 +27,16 @@ export function ProductCard({ product, onClick, onInfoClick }: ProductCardProps)
       <div className="aspect-square bg-muted/30 relative flex items-center justify-center overflow-hidden">
         {product.image_url ? (
           <img
-            src={product.image_url}
+            src={imageStorageService.transformUrl(product.image_url, { width: 400, quality: 80 }) || product.image_url}
+            srcSet={product.image_url?.includes('/storage/v1/object/public/product-images/')
+              ? `${imageStorageService.transformUrl(product.image_url, { width: 200, quality: 80 })} 200w, ${imageStorageService.transformUrl(product.image_url, { width: 400, quality: 80 })} 400w`
+              : undefined}
+            sizes="(max-width: 640px) 50vw, 200px"
             alt={product.name}
             width={200}
             height={200}
+            loading="lazy"
+            decoding="async"
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
           />
         ) : (

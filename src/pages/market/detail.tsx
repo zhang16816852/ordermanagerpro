@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import { imageStorageService } from "@/services/imageStorageService";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
@@ -153,10 +154,12 @@ export default function MarketDetailPage() {
         <div className="relative">
           <div className="aspect-[4/3] w-full overflow-hidden bg-muted/30">
             <img
-              src={listing.images[imgIndex]}
+              src={listing.images[imgIndex]?.includes?.('/storage/v1/object/public/product-images/') ? (imageStorageService.transformUrl(listing.images[imgIndex], { width: 800, quality: 80 }) || listing.images[imgIndex]) : listing.images[imgIndex]}
               alt={`圖片 ${imgIndex + 1}`}
               width={400}
               height={300}
+              loading="lazy"
+              decoding="async"
               className="w-full h-full object-cover"
             />
           </div>

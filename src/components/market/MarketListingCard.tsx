@@ -3,6 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Eye, EyeOff, ArrowUpDown, Tag } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { imageStorageService } from "@/services/imageStorageService";
 import { formatTWD } from "@/lib/formatters";
 
 export type MarketListingType = "buy" | "sell" | "service";
@@ -49,10 +50,16 @@ export function MarketListingCard({ listing, isAuthenticated }: MarketListingCar
         <div className="relative aspect-[4/3] w-full bg-muted/30 overflow-hidden">
           {coverImage ? (
             <img
-              src={coverImage}
+              src={imageStorageService.transformUrl(coverImage, { width: 400, quality: 80 }) || coverImage}
+              srcSet={coverImage?.includes('/storage/v1/object/public/product-images/')
+                ? `${imageStorageService.transformUrl(coverImage, { width: 200, quality: 80 })} 200w, ${imageStorageService.transformUrl(coverImage, { width: 400, quality: 80 })} 400w`
+                : undefined}
+              sizes="(max-width: 640px) 100vw, 400px"
               alt={listing.title}
               width={400}
               height={300}
+              loading="lazy"
+              decoding="async"
               className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
             />
           ) : (

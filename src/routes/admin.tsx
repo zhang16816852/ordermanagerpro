@@ -33,6 +33,7 @@ const MyCommissionPage = lazy(() => import("@/pages/admin/MyCommissionPage"));
 const AdminLogistics = lazy(() => import("@/pages/admin/logistics/LogisticsPage"));
 const AdminStorefront = lazy(() => import("@/pages/admin/storefront/StorefrontEditorPage"));
 const AdminNotificationBots = lazy(() => import("@/pages/admin/NotificationBotsPage"));
+const AdminMediaLibrary = lazy(() => import("@/pages/admin/media/MediaLibraryPage"));
 
 const PageFallback = () => <div className="flex items-center justify-center min-h-[50vh] text-muted-foreground">載入中...</div>;
 
@@ -42,6 +43,7 @@ export const adminRoutes = [
     { path: "/admin/products", element: <Suspense fallback={<PageFallback />}><AdminProducts /></Suspense> },
     { path: "/admin/products/new", element: <Suspense fallback={<PageFallback />}><AdminProductFormPage /></Suspense> },
     { path: "/admin/products/:productId/edit", element: <Suspense fallback={<PageFallback />}><AdminProductFormPage /></Suspense> },
+    { path: "/admin/media", element: <Suspense fallback={<PageFallback />}><AdminMediaLibrary /></Suspense> },
     { path: "/admin/categories", element: <Suspense fallback={<PageFallback />}><AdminCategories /></Suspense> },
     { path: "/admin/categories/new", element: <Suspense fallback={<PageFallback />}><CategoryEditor /></Suspense> },
     { path: "/admin/categories/:categoryId", element: <Suspense fallback={<PageFallback />}><CategoryEditor /></Suspense> },

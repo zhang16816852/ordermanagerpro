@@ -13,6 +13,7 @@ import {
   PaginationPrevious,
 } from "@/components/ui/pagination";
 import { usePublicProducts, usePublicProductsCount, usePublicCategoryTree } from "@/storefront/usePublicCatalog";
+import { imageStorageService } from "@/services/imageStorageService";
 import { PublicCatalogSidebar, type PublicFilters } from "@/components/storefront/PublicCatalogSidebar";
 import { FloatingScrollTop } from "@/components/storefront/FloatingScrollTop";
 import { LoadingSkeleton } from "@/components/shared/LoadingSkeleton";
@@ -210,7 +211,11 @@ export default function ShopPage() {
                     <div className="aspect-square bg-sf-paper flex items-center justify-center overflow-hidden">
                       {p.image_url ? (
                         <img
-                          src={p.image_url}
+                          src={imageStorageService.transformUrl(p.image_url, { width: 400, quality: 80 }) || p.image_url}
+                          srcSet={p.image_url?.includes('/storage/v1/object/public/product-images/')
+                            ? `${imageStorageService.transformUrl(p.image_url, { width: 200, quality: 80 })} 200w, ${imageStorageService.transformUrl(p.image_url, { width: 400, quality: 80 })} 400w, ${imageStorageService.transformUrl(p.image_url, { width: 800, quality: 80 })} 800w`
+                            : undefined}
+                          sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
                           alt={p.product_name}
                           className="h-full w-full object-cover transition-transform group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
                           loading="lazy"

@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { ImagePlus, X, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { getErrorMessage } from '@/lib/errorMessages';
+import { imageStorageService } from '@/services/imageStorageService';
 import { cn } from "@/lib/utils";
 
 const MAX_IMAGES = 2;
@@ -79,7 +80,7 @@ export function MarketImageUploader({ value, onChange, disabled }: MarketImageUp
       <div className="flex gap-3 flex-wrap">
         {value.map((url, idx) => (
           <div key={url} className="relative group w-24 h-24 rounded-xl overflow-hidden border border-white/10">
-            <img src={url} alt={`圖片 ${idx + 1}`} width={96} height={96} className="w-full h-full object-cover" />
+            <img src={url?.includes?.('/storage/v1/object/public/product-images/') ? (imageStorageService.transformUrl(url, { width: 192, quality: 80 }) || url) : url} alt={`圖片 ${idx + 1}`} width={96} height={96} loading="lazy" decoding="async" className="w-full h-full object-cover" />
             <button
               type="button"
               onClick={() => handleRemove(url)}

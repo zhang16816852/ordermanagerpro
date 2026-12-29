@@ -62,6 +62,9 @@ export default function ShopProductDetailPage() {
                 alt={product.product_name}
                  width={400}
                  height={400}
+                loading="eager"
+                decoding="async"
+                fetchPriority="high"
                 className="h-full w-full object-cover"
               />
             ) : (

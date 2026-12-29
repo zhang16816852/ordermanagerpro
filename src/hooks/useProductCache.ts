@@ -102,7 +102,7 @@ export const syncProducts = async (incomingData?: any, version?: string): Promis
       fetchAllPages('entity_model_relations', 'product_id, variant_id, model_id, group_id, relation_type, reason'),
       fetchAllPages('device_model_groups', 'id, name, device_model_group_items(device_models(id, name, aliases))'),
       fetchAllPages('entity_spec_values', '*'),
-      fetchAllPages('product_images', 'entity_type, entity_id, url', { filters: { is_cover: true } }),
+      fetchAllPages('product_images', 'entity_type, entity_id, url', { filters: { is_cover: true }, order: { column: 'sort_order', ascending: true } }),
       fetchAllPages('product_option_groups', '*', { order: { column: 'sort_order', ascending: true } }),
       fetchAllPages('product_option_values', '*', { order: { column: 'sort_order', ascending: true } }),
       fetchAllPages('product_variant_options', '*'),
@@ -126,7 +126,7 @@ export const syncProducts = async (incomingData?: any, version?: string): Promis
 
     const coversMap = new Map<string, string>();
     allCovers?.forEach((img: any) => {
-      coversMap.set(img.entity_id, img.url);
+      if (!coversMap.has(img.entity_id)) coversMap.set(img.entity_id, img.url);
     });
 
     // 3b. 選項資料索引

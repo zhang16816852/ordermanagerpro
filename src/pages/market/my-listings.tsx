@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback } from "react";
+import { imageStorageService } from "@/services/imageStorageService";
 import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -162,10 +163,12 @@ export default function MyListingsPage() {
         <div className="w-28 h-full bg-muted/20 relative flex-shrink-0">
           {mainImg ? (
             <img
-              src={mainImg}
+              src={mainImg?.includes?.('/storage/v1/object/public/product-images/') ? (imageStorageService.transformUrl(mainImg, { width: 224, quality: 80 }) || mainImg) : mainImg}
               alt={l.title}
               width={112}
               height={112}
+              loading="lazy"
+              decoding="async"
               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
             />
           ) : (

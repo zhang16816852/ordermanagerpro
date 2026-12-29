@@ -1,5 +1,6 @@
 import { cn } from "@/lib/utils";
 import { hueFromSeed } from "@/storefront/hue";
+import { imageStorageService } from "@/services/imageStorageService";
 
 /**
  * 公開店面的媒體框
@@ -72,17 +73,49 @@ export function ProductMedia({
       }
     >
       {src ? (
-        <img
-          src={src}
-          alt={alt}
-          width={w}
-          height={h}
-          loading={priority ? "eager" : "lazy"}
-          // @ts-expect-error fetchpriority 目前不在 React 19 前的型別裡
-          fetchpriority={priority ? "high" : "auto"}
-          decoding="async"
-          className="h-full w-full object-cover"
-        />
+        <picture>
+          {src.includes('/storage/v1/object/public/product-images/') && (
+            <>
+              <source
+                type="image/webp"
+                srcSet={[
+                  `${imageStorageService.transformUrl(src, { width: 200, quality: 80, format: 'webp' })} 200w`,
+                  `${imageStorageService.transformUrl(src, { width: 400, quality: 80, format: 'webp' })} 400w`,
+                  `${imageStorageService.transformUrl(src, { width: 800, quality: 80, format: 'webp' })} 800w`,
+                ].join(', ')}
+                sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+              />
+              <source
+                type="image/avif"
+                srcSet={[
+                  `${imageStorageService.transformUrl(src, { width: 200, quality: 80, format: 'avif' })} 200w`,
+                  `${imageStorageService.transformUrl(src, { width: 400, quality: 80, format: 'avif' })} 400w`,
+                  `${imageStorageService.transformUrl(src, { width: 800, quality: 80, format: 'avif' })} 800w`,
+                ].join(', ')}
+                sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+              />
+            </>
+          )}
+          <img
+            src={imageStorageService.transformUrl(src, { width: w * 2, quality: 80 }) || src}
+            srcSet={src.includes('/storage/v1/object/public/product-images/')
+              ? [
+                  `${imageStorageService.transformUrl(src, { width: 200, quality: 80 })} 200w`,
+                  `${imageStorageService.transformUrl(src, { width: 400, quality: 80 })} 400w`,
+                  `${imageStorageService.transformUrl(src, { width: 800, quality: 80 })} 800w`,
+                ].join(', ')
+              : undefined}
+            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+            alt={alt}
+            width={w}
+            height={h}
+            loading={priority ? "eager" : "lazy"}
+            // @ts-expect-error fetchpriority 目前不在 React 19 前的型別裡
+            fetchpriority={priority ? "high" : "auto"}
+            decoding="async"
+            className="h-full w-full object-cover"
+          />
+        </picture>
       ) : (
         // 沒有圖時疊一層極淡斜紋，避免大面積純色死板
         <span
