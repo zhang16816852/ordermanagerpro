@@ -5170,6 +5170,7 @@ export type Database = {
           payment_method: string | null
           payment_status: string
           reported_issue: string | null
+          source_store_id: string | null
           started_at: string | null
           status: Database["public"]["Enums"]["repair_order_status"]
           store_id: string | null
@@ -5214,6 +5215,7 @@ export type Database = {
           payment_method?: string | null
           payment_status?: string
           reported_issue?: string | null
+          source_store_id?: string | null
           started_at?: string | null
           status?: Database["public"]["Enums"]["repair_order_status"]
           store_id?: string | null
@@ -5256,6 +5258,7 @@ export type Database = {
           payment_method?: string | null
           payment_status?: string
           reported_issue?: string | null
+          source_store_id?: string | null
           started_at?: string | null
           status?: Database["public"]["Enums"]["repair_order_status"]
           store_id?: string | null
@@ -5270,6 +5273,13 @@ export type Database = {
             columns: ["device_model_id"]
             isOneToOne: false
             referencedRelation: "device_models"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "repair_orders_source_store_id_fkey"
+            columns: ["source_store_id"]
+            isOneToOne: false
+            referencedRelation: "stores"
             referencedColumns: ["id"]
           },
           {
@@ -7537,28 +7547,49 @@ export type Database = {
       delete_sales_note: { Args: { p_sales_note_id: string }; Returns: Json }
       delete_shipment: { Args: { p_shipment_id: string }; Returns: Json }
       delete_variant_if_safe: { Args: { p_variant_id: string }; Returns: Json }
-      direct_ship_orders: {
-        Args: {
-          p_created_by: string
-          p_delivery_method_id?: string
-          p_delivery_type?: string
-          p_item_quantities?: Json
-          p_lots?: Json
-          p_notes?: string
-          p_order_ids: string[]
-          p_shipped_at?: string
-          p_shipping_address?: Json
-          p_shipping_cost?: number
-          p_shipping_fee?: number
-          p_source_map?: Json
-          p_tracking_company?: string
-          p_tracking_number?: string
-          p_tracking_url?: string
-          p_warehouse_id?: string
-          p_warehouse_map?: Json
-        }
-        Returns: Json
-      }
+      direct_ship_orders:
+        | {
+            Args: {
+              p_created_by: string
+              p_delivery_method_id?: string
+              p_delivery_type?: string
+              p_notes?: string
+              p_order_ids: string[]
+              p_shipped_at?: string
+              p_shipping_address?: Json
+              p_shipping_cost?: number
+              p_shipping_fee?: number
+              p_source_map?: Json
+              p_tracking_company?: string
+              p_tracking_number?: string
+              p_tracking_url?: string
+              p_warehouse_id?: string
+              p_warehouse_map?: Json
+            }
+            Returns: Json
+          }
+        | {
+            Args: {
+              p_created_by: string
+              p_delivery_method_id?: string
+              p_delivery_type?: string
+              p_item_quantities?: Json
+              p_lots?: Json
+              p_notes?: string
+              p_order_ids: string[]
+              p_shipped_at?: string
+              p_shipping_address?: Json
+              p_shipping_cost?: number
+              p_shipping_fee?: number
+              p_source_map?: Json
+              p_tracking_company?: string
+              p_tracking_number?: string
+              p_tracking_url?: string
+              p_warehouse_id?: string
+              p_warehouse_map?: Json
+            }
+            Returns: Json
+          }
       duplicate_product_with_variants: {
         Args: { new_name: string; new_sku?: string; target_product_id: string }
         Returns: string
