@@ -29,7 +29,7 @@ export const ITEMS_PER_PAGE: Record<"a4" | "middle-cut", number> = {
 
 /* 每頁筆數採「兩層」：前面無底部框頁用 maxCapacity，最後一頁（含總計+備註框）用 lastCapacity */
 export const CHUNK_CAPACITY: Record<"a4" | "middle-cut", { max: number; last: number }> = {
-  a4: { max: 20, last: 17 },
+  a4: { max: 19, last: 17 },
   "middle-cut": { max: 8, last: 6 },
 };
 
@@ -57,10 +57,10 @@ function buildPageSizes(total: number, max: number, last: number): number[] {
     // 正常末頁：品項 + 統計/備註同頁
     sizes.push(rem);
   } else {
-    // 剩餘筆數不足以符合最後頁容量，
-    // 拆成一般頁 + 最後頁，不建立 0 筆頁面
-    sizes.push(rem - last);
-    sizes.push(last);
+    // 剩餘筆數超過最後頁容量但不滿一整頁，
+    // 整頁放品項（不附統計/備註），再加一頁專放統計/備註
+    sizes.push(rem);
+    sizes.push(0);
   }
   return sizes;
 }
@@ -194,7 +194,7 @@ function ReceiptPage({
               </tr>
             );
           })}
-          {items.length < capacity && (
+          {items.length > 0 && items.length < capacity && (
             <>
               {Array.from({ length: capacity - items.length }).map((_, k) => (
                 <tr key={`e-${k}`} className="doc-empty">
