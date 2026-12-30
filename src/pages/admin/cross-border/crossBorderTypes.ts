@@ -25,4 +25,5 @@ export interface ConsolidationShipment {
   consolidationTotalWeight: number | null;
   freightAmount: number | null;
   freightCurrency: string;
+  freightExchangeRate: number;
 }

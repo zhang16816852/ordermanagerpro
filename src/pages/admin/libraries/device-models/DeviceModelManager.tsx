@@ -5,6 +5,7 @@ import { fetchAllRows } from '@/lib/utils';
 import { toast } from 'sonner';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
+import { getErrorMessage } from '@/lib/errorMessages';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ImportPreviewDialog, ImportColumn } from '@/components/shared/ImportPreviewDialog';
 import { Badge } from '@/components/ui/badge';
@@ -137,9 +138,9 @@ export function DeviceModelManager() {
     const finish = async (modelId: string) => {
       try {
         await syncModelSpecs(modelId, editingData?.specifications);
-      } catch (err: any) {
+      } catch (err: unknown) {
         console.error('同步規格失敗:', err);
-        toast.error('型號已儲存，但同步規格失敗：' + err.message);
+        toast.error('型號已儲存，但同步規格失敗：' + getErrorMessage(err));
       }
       setIsDialogOpen(false);
     };
@@ -354,8 +355,9 @@ export function DeviceModelManager() {
       setPreviewData(previewRows);
       setPreviewParseResult({ modelsToCreate, modelsToUpdate });
       setPreviewOpen(true);
-    } catch (err: any) {
-      setPreviewError(err.message);
+    } catch (err: unknown) {
+      console.error(err);
+      setPreviewError(getErrorMessage(err));
     } finally {
       e.target.value = '';
     }
@@ -390,8 +392,9 @@ export function DeviceModelManager() {
       setPreviewOpen(false);
       queryClient.invalidateQueries({ queryKey: ['device_models'] });
       queryClient.invalidateQueries({ queryKey: ['device_brands'] });
-    } catch (err: any) {
-      setPreviewError(err.message);
+    } catch (err: unknown) {
+      console.error(err);
+      setPreviewError(getErrorMessage(err) + '（部分資料可能已寫入，請重新檢查）');
     } finally {
       setIsConfirming(false);
     }

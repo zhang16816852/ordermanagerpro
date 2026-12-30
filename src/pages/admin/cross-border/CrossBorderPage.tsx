@@ -25,7 +25,7 @@ const MOCK_SHIPMENTS: ConsolidationShipment[] = [
     id: 'cs-1', code: 'CON-20261026-001', name: '10月底深圳集運', date: '2026-10-26',
     status: 'shipped', createdBy: 'admin', createdAt: '2026-10-26 09:00',
     warehouseName: '深圳集運倉A', customsClearanceNumber: 'CCL-20261026-001', shippingType: 'sea_fast', note: '',
-    consolidationTotalWeight: 12, freightAmount: 120, freightCurrency: 'TWD',
+    consolidationTotalWeight: 12, freightAmount: 120, freightCurrency: 'TWD', freightExchangeRate: 1,
     linkedPOs: [
       { id: 'po-1', poCode: 'PO-20261020-001', poDate: '2026-10-20', supplier: '深圳電子', itemCount: 3, totalQty: 50, consolidationWeight: 3.4, status: 'confirmed' },
       { id: 'po-2', poCode: 'PO-20261021-002', poDate: '2026-10-21', supplier: '廣州配件', itemCount: 2, totalQty: 30, consolidationWeight: 2.3, status: 'confirmed' },
@@ -36,7 +36,7 @@ const MOCK_SHIPMENTS: ConsolidationShipment[] = [
     id: 'cs-2', code: 'CON-20261020-002', name: '10月中深圳集運', date: '2026-10-20',
     status: 'received', createdBy: 'admin', createdAt: '2026-10-20 14:00',
     warehouseName: '深圳集運倉B', customsClearanceNumber: 'CCL-20261020-003', shippingType: 'air', note: '',
-    consolidationTotalWeight: 15, freightAmount: 330, freightCurrency: 'TWD',
+    consolidationTotalWeight: 15, freightAmount: 330, freightCurrency: 'TWD', freightExchangeRate: 1,
     linkedPOs: [
       { id: 'po-6', poCode: 'PO-20261015-006', poDate: '2026-10-15', supplier: '深圳電子', itemCount: 5, totalQty: 100, consolidationWeight: 15.0, status: 'confirmed' },
     ],
@@ -45,7 +45,7 @@ const MOCK_SHIPMENTS: ConsolidationShipment[] = [
     id: 'cs-3', code: 'CON-20261015-003', name: '10月初集運', date: '2026-10-15',
     status: 'draft', createdBy: 'admin', createdAt: '2026-10-15 10:00',
     warehouseName: '', customsClearanceNumber: '', shippingType: 'sea_fast', note: '',
-    consolidationTotalWeight: null, freightAmount: null, freightCurrency: 'TWD',
+    consolidationTotalWeight: null, freightAmount: null, freightCurrency: 'TWD', freightExchangeRate: 1,
     linkedPOs: [],
   },
 ];
@@ -100,6 +100,7 @@ export default function CrossBorderPage() {
           consolidationTotalWeight: s.consolidation_total_weight,
           freightAmount: s.freight_amount,
           freightCurrency: s.freight_currency || 'TWD',
+          freightExchangeRate: s.freight_exchange_rate || 1,
         });
       }
       return result;
@@ -154,6 +155,8 @@ export default function CrossBorderPage() {
     status: 'draft' as ConsolidationShipment['status'], note: '',
     consolidationTotalWeight: '' as string,
     freightAmount: '' as string,
+    freightCurrency: 'TWD' as string,
+    freightExchangeRate: '1' as string,
   });
   const [editLinkedPOs, setEditLinkedPOs] = useState<LinkedPO[]>([]);
 
@@ -172,10 +175,12 @@ export default function CrossBorderPage() {
         note: selectedShipment.note || '',
         consolidationTotalWeight: selectedShipment.consolidationTotalWeight != null ? String(selectedShipment.consolidationTotalWeight) : '',
         freightAmount: selectedShipment.freightAmount != null ? String(selectedShipment.freightAmount) : '',
+        freightCurrency: selectedShipment.freightCurrency || 'TWD',
+        freightExchangeRate: String(selectedShipment.freightExchangeRate || 1),
       });
       setEditLinkedPOs([...selectedShipment.linkedPOs]);
     } else if (isNew) {
-      setEditForm({ name: '', date: new Date().toISOString().slice(0, 10), warehouseName: '', customsClearanceNumber: '', shippingType: 'sea_fast', status: 'draft', note: '', consolidationTotalWeight: '', freightAmount: '' });
+      setEditForm({ name: '', date: new Date().toISOString().slice(0, 10), warehouseName: '', customsClearanceNumber: '', shippingType: 'sea_fast', status: 'draft', note: '', consolidationTotalWeight: '', freightAmount: '', freightCurrency: 'TWD', freightExchangeRate: '1' });
       setEditLinkedPOs([]);
     }
   }, [editId, isNew]);
@@ -194,8 +199,11 @@ export default function CrossBorderPage() {
     if (!editForm.name.trim()) { toast.error('請輸入集運單名稱'); return; }
     const ctw = editForm.consolidationTotalWeight ? Number(editForm.consolidationTotalWeight) : null;
     const fa = editForm.freightAmount ? Number(editForm.freightAmount) : null;
+    const fc = editForm.freightCurrency || 'TWD';
+    const fer = editForm.freightExchangeRate ? Number(editForm.freightExchangeRate) : 1;
     if (ctw !== null && (Number.isNaN(ctw) || ctw < 0)) { toast.error('請輸入有效的集運倉總重'); return; }
     if (fa !== null && (Number.isNaN(fa) || fa < 0)) { toast.error('請輸入有效的運費金額'); return; }
+    if (fer !== null && (Number.isNaN(fer) || fer <= 0)) { toast.error('請輸入有效的匯率'); return; }
 
     try {
       if (isCreateMode) {
@@ -207,6 +215,8 @@ export default function CrossBorderPage() {
           p_customs_clearance_number: editForm.customsClearanceNumber.trim() || null,
           p_shipping_type: editForm.shippingType,
           p_note: editForm.note || null,
+          p_freight_currency: fc,
+          p_freight_exchange_rate: fer,
         });
         if (createErr) throw createErr;
         if (createRes?.ok === false) throw new Error(createRes.reason ?? '建立失敗');
@@ -229,9 +239,41 @@ export default function CrossBorderPage() {
             p_id: newId,
             p_consolidation_total_weight: ctw,
             p_freight_amount: fa,
+            p_freight_currency: fc,
+            p_freight_exchange_rate: fer,
           });
           if (updErr) throw updErr;
           if (updRes?.ok === false) throw new Error(updRes.reason ?? '更新失敗');
+        }
+
+        // 4. Apply allocated freight to each linked PO
+        const totalW = editLinkedPOs.reduce((s, po) => s + (po.consolidationWeight || 0), 0);
+        const faTwd = fa != null ? fa * fer : null;
+        if (faTwd != null && totalW > 0) {
+          for (const po of editLinkedPOs) {
+            const w = po.consolidationWeight || 0;
+            const allocated = Math.round((faTwd * (w / totalW)) * 100) / 100;
+            // Delete existing consolidation freight for this PO
+            const { data: existingFreights } = await (supabase as any).from('purchase_freight_costs')
+              .select('id').eq('purchase_order_id', po.id).eq('freight_type', 'consolidation');
+            for (const ef of (existingFreights ?? [])) {
+              await (supabase as any).rpc('delete_purchase_freight_cost', { p_id: ef.id });
+            }
+            // Add new consolidation freight
+            if (allocated > 0) {
+              const { data: frRes, error: frErr } = await (supabase as any).rpc('upsert_purchase_freight_cost', {
+                p_purchase_order_id: po.id,
+                p_freight_type: 'consolidation',
+                p_amount: allocated,
+                p_currency: fc,
+                p_exchange_rate: fer,
+                p_note: `集運單 ${editForm.name || newId} 分攤`,
+                p_created_by: (await (supabase as any).auth.getUser()).data?.user?.id,
+              });
+              if (frErr) throw frErr;
+              if (frRes?.ok === false) throw new Error(frRes.reason ?? '運費寫入失敗');
+            }
+          }
         }
 
         toast.success('集運單已建立');
@@ -253,6 +295,8 @@ export default function CrossBorderPage() {
           p_note: editForm.note || null,
           p_consolidation_total_weight: ctw,
           p_freight_amount: fa,
+          p_freight_currency: fc,
+          p_freight_exchange_rate: fer,
         });
         if (updErr) throw updErr;
         if (updRes?.ok === false) throw new Error(updRes.reason ?? '更新失敗');
@@ -268,6 +312,12 @@ export default function CrossBorderPage() {
             });
             if (remErr) throw remErr;
             if (remRes?.ok === false) throw new Error(remRes.reason ?? '解除關聯失敗');
+            // Delete consolidation freight from unlinked PO
+            const { data: existingFreights } = await (supabase as any).from('purchase_freight_costs')
+              .select('id').eq('purchase_order_id', poId).eq('freight_type', 'consolidation');
+            for (const ef of (existingFreights ?? [])) {
+              await (supabase as any).rpc('delete_purchase_freight_cost', { p_id: ef.id });
+            }
           }
         }
         for (const po of editLinkedPOs) {
@@ -278,6 +328,36 @@ export default function CrossBorderPage() {
           });
           if (addErr) throw addErr;
           if (addRes?.ok === false) throw new Error(addRes.reason ?? '關聯採購單失敗');
+        }
+
+        // Apply allocated freight to each linked PO
+        const totalW2 = editLinkedPOs.reduce((s, po) => s + (po.consolidationWeight || 0), 0);
+        const faTwd2 = fa != null ? fa * fer : null;
+        if (faTwd2 != null && totalW2 > 0) {
+          for (const po of editLinkedPOs) {
+            const w = po.consolidationWeight || 0;
+            const allocated = Math.round((faTwd2 * (w / totalW2)) * 100) / 100;
+            // Delete existing consolidation freight for this PO
+            const { data: existingFreights } = await (supabase as any).from('purchase_freight_costs')
+              .select('id').eq('purchase_order_id', po.id).eq('freight_type', 'consolidation');
+            for (const ef of (existingFreights ?? [])) {
+              await (supabase as any).rpc('delete_purchase_freight_cost', { p_id: ef.id });
+            }
+            // Add new consolidation freight
+            if (allocated > 0) {
+              const { data: frRes, error: frErr } = await (supabase as any).rpc('upsert_purchase_freight_cost', {
+                p_purchase_order_id: po.id,
+                p_freight_type: 'consolidation',
+                p_amount: allocated,
+                p_currency: fc,
+                p_exchange_rate: fer,
+                p_note: `集運單 ${editForm.name || target.id} 分攤`,
+                p_created_by: (await (supabase as any).auth.getUser()).data?.user?.id,
+              });
+              if (frErr) throw frErr;
+              if (frRes?.ok === false) throw new Error(frRes.reason ?? '運費寫入失敗');
+            }
+          }
         }
 
         toast.success('集運單已更新');
@@ -403,7 +483,7 @@ export default function CrossBorderPage() {
 
         <Card>
           <CardHeader><CardTitle>運費設定</CardTitle></CardHeader>
-          <CardContent className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             <div>
               <Label>集運倉總重 (kg)</Label>
               <Input type="number" step="0.001" value={editForm.consolidationTotalWeight} onChange={e => setEditForm(s => ({ ...s, consolidationTotalWeight: e.target.value }))} placeholder="集運倉報的總重" />
@@ -413,6 +493,24 @@ export default function CrossBorderPage() {
               <Input type="number" step="0.01" value={editForm.freightAmount} onChange={e => setEditForm(s => ({ ...s, freightAmount: e.target.value }))} placeholder="0.00" />
             </div>
             <div>
+              <Label>幣別</Label>
+              <Select value={editForm.freightCurrency} onValueChange={v => setEditForm(s => ({ ...s, freightCurrency: v, freightExchangeRate: v === 'TWD' ? '1' : s.freightExchangeRate }))}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="TWD">TWD</SelectItem>
+                  <SelectItem value="USD">USD</SelectItem>
+                  <SelectItem value="JPY">JPY</SelectItem>
+                  <SelectItem value="CNY">CNY</SelectItem>
+                  <SelectItem value="EUR">EUR</SelectItem>
+                  <SelectItem value="HKD">HKD</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>匯率</Label>
+              <Input type="number" step="0.0001" value={editForm.freightExchangeRate} onChange={e => setEditForm(s => ({ ...s, freightExchangeRate: e.target.value }))} placeholder="1" disabled={editForm.freightCurrency === 'TWD'} />
+            </div>
+            <div className="md:col-span-2 lg:col-span-4">
               <Label>參考費率</Label>
               <div className="h-10 flex items-center text-sm text-muted-foreground">
                 {{ sea_fast: '海快 9/kg', sea: '海運 7/kg', air: '空運 22/kg' }[editForm.shippingType]}（僅參考）
@@ -486,13 +584,14 @@ export default function CrossBorderPage() {
         </div>
 
         <Dialog open={addPoOpen} onOpenChange={setAddPoOpen}>
-          <DialogContent className="max-w-3xl">
+          <DialogContent className="max-w-3xl max-h-[80vh] flex flex-col">
             <DialogHeader><DialogTitle>添加採購單</DialogTitle><DialogDescription>搜尋並選擇要關聯到此集運單的採購單。</DialogDescription></DialogHeader>
-            <div className="space-y-3">
-              <div className="relative">
+            <div className="space-y-3 flex-1 overflow-hidden flex flex-col">
+              <div className="relative shrink-0">
                 <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input value={poSearch} onChange={e => setPoSearch(e.target.value)} placeholder="搜尋採購單編號、供應商..." className="pl-8" />
               </div>
+              <div className="flex-1 overflow-y-auto">
               <Table>
                 <TableHeader><TableRow><TableHead>採購單編號</TableHead><TableHead>採購日期</TableHead><TableHead>供應商</TableHead><TableHead className="text-right">項目數</TableHead><TableHead className="text-right">數量</TableHead><TableHead></TableHead></TableRow></TableHeader>
                 <TableBody>
@@ -509,6 +608,7 @@ export default function CrossBorderPage() {
                   {filteredPOs.length === 0 && <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground py-4">無可關聯的採購單</TableCell></TableRow>}
                 </TableBody>
               </Table>
+            </div>
             </div>
           </DialogContent>
         </Dialog>
@@ -547,7 +647,7 @@ export default function CrossBorderPage() {
             <TableHeader><TableRow><TableHead>集運單編號</TableHead><TableHead>集運日期</TableHead><TableHead>集運單名稱/備註</TableHead><TableHead>集運倉名稱</TableHead><TableHead>清關單號</TableHead><TableHead>運送類型</TableHead><TableHead className="text-right">關聯採購單</TableHead><TableHead className="text-right">商品總數</TableHead><TableHead>狀態</TableHead><TableHead></TableHead></TableRow></TableHeader>
             <TableBody>
               {filtered.map(s => (
-                <TableRow key={s.id} className="cursor-pointer hover:bg-muted/50" onClick={() => { setEditForm({ name: s.name, date: s.date, warehouseName: s.warehouseName, customsClearanceNumber: s.customsClearanceNumber, shippingType: s.shippingType, status: s.status, note: s.note || '', consolidationTotalWeight: s.consolidationTotalWeight != null ? String(s.consolidationTotalWeight) : '', freightAmount: s.freightAmount != null ? String(s.freightAmount) : '' }); setEditLinkedPOs([...s.linkedPOs]); setSearchParams({ edit: s.id }); }}>
+                <TableRow key={s.id} className="cursor-pointer hover:bg-muted/50" onClick={() => { setEditForm({ name: s.name, date: s.date, warehouseName: s.warehouseName, customsClearanceNumber: s.customsClearanceNumber, shippingType: s.shippingType, status: s.status, note: s.note || '', consolidationTotalWeight: s.consolidationTotalWeight != null ? String(s.consolidationTotalWeight) : '', freightAmount: s.freightAmount != null ? String(s.freightAmount) : '', freightCurrency: s.freightCurrency || 'TWD', freightExchangeRate: String(s.freightExchangeRate || 1) }); setEditLinkedPOs([...s.linkedPOs]); setSearchParams({ edit: s.id }); }}>
                   <TableCell className="font-medium">{s.code}</TableCell>
                   <TableCell>{s.date}</TableCell>
                   <TableCell>{s.name}</TableCell>
@@ -558,7 +658,7 @@ export default function CrossBorderPage() {
                   <TableCell className="text-right">{s.linkedPOs.reduce((sum, po) => sum + po.itemCount, 0)}</TableCell>
                   <TableCell><Badge variant={statusVariant(s.status)}>{statusLabel(s.status)}</Badge></TableCell>
                   <TableCell className="flex gap-1">
-                    <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); setEditForm({ name: s.name, date: s.date, warehouseName: s.warehouseName, customsClearanceNumber: s.customsClearanceNumber, shippingType: s.shippingType, status: s.status, note: s.note || '', consolidationTotalWeight: s.consolidationTotalWeight != null ? String(s.consolidationTotalWeight) : '', freightAmount: s.freightAmount != null ? String(s.freightAmount) : '' }); setEditLinkedPOs([...s.linkedPOs]); setSearchParams({ edit: s.id }); }}><FileText className="h-4 w-4" /></Button>
+                    <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); setEditForm({ name: s.name, date: s.date, warehouseName: s.warehouseName, customsClearanceNumber: s.customsClearanceNumber, shippingType: s.shippingType, status: s.status, note: s.note || '', consolidationTotalWeight: s.consolidationTotalWeight != null ? String(s.consolidationTotalWeight) : '', freightAmount: s.freightAmount != null ? String(s.freightAmount) : '', freightCurrency: s.freightCurrency || 'TWD', freightExchangeRate: String(s.freightExchangeRate || 1) }); setEditLinkedPOs([...s.linkedPOs]); setSearchParams({ edit: s.id }); }}><FileText className="h-4 w-4" /></Button>
                     <Button size="sm" variant="ghost" className="text-destructive" onClick={(e) => { e.stopPropagation(); handleDelete(s.id); }}><Trash2 className="h-4 w-4" /></Button>
                   </TableCell>
                 </TableRow>

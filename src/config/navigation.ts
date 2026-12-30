@@ -135,7 +135,6 @@ export const baseStoreNavItems: NavItem[] = [
   { title: '商品目錄', href: '/catalog', icon: PackageSearch, primary: true },
   { title: '我的訂單', href: '/orders', icon: ClipboardList, primary: true },
   { title: '維修管理', href: '/dashboard/repair-orders', icon: Wrench },
-  { title: '媒合市場', href: '/market', icon: ShoppingBag },
   { title: '寄賣/銷貨', href: '/sales-notes', icon: Package },
   { title: '會計報表', href: '/accounting', icon: FileText },
   { title: '團隊管理', href: '/team', icon: Users },

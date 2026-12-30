@@ -12,8 +12,7 @@ const StoreTeam = lazy(() => import("@/pages/store/Team"));
 const StoreAudit = lazy(() => import("@/pages/store/Audit"));
 const StoreNotifications = lazy(() => import("@/pages/store/Notifications"));
 const StoreAccounting = lazy(() => import("@/pages/store/Accounting"));
-const MarketCreatePage = lazy(() => import("@/pages/market/create"));
-const MyListingsPage = lazy(() => import("@/pages/market/my-listings"));
+
 const StoreRepairOrders = lazy(() => import("@/pages/store/repair-orders/index"));
 const StoreRepairOrderNew = lazy(() => import("@/pages/store/repair-orders/new"));
 const StoreRepairOrderEdit = lazy(() => import("@/pages/store/repair-orders/new"));
@@ -33,8 +32,6 @@ export const storeRoutes = [
     { path: "/audit", element: <Suspense fallback={<PageFallback />}><StoreAudit /></Suspense> },
     { path: "/notifications", element: <Suspense fallback={<PageFallback />}><StoreNotifications /></Suspense> },
     { path: "/accounting", element: <Suspense fallback={<PageFallback />}><StoreAccounting /></Suspense> },
-    { path: "/market/create", element: <Suspense fallback={<PageFallback />}><MarketCreatePage /></Suspense> },
-    { path: "/market/my-listings", element: <Suspense fallback={<PageFallback />}><MyListingsPage /></Suspense> },
     { path: "/dashboard/repair-orders", element: <Suspense fallback={<PageFallback />}><StoreRepairOrders /></Suspense> },
     { path: "/dashboard/repair-orders/new", element: <Suspense fallback={<PageFallback />}><StoreRepairOrderNew /></Suspense> },
     { path: "/dashboard/repair-orders/:id", element: <Suspense fallback={<PageFallback />}><StoreRepairOrderDetail /></Suspense> },

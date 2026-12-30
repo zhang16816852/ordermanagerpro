@@ -366,7 +366,7 @@ export default function AdminRepairOrderForm() {
     parts_cost: totals.partsCost,
     labor_fee: totals.laborFee,
     total_cost: totals.partsCost,
-    total_price: totals.totalPrice,
+    total_price: totals.gross,
     discount: block.discount,
     deposit: block.deposit,
     store_id: sourceStoreId || null,

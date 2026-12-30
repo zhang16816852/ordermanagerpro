@@ -120,7 +120,8 @@ export function DeviceModelGroupManager({ search = '', typeFilter = 'all' }: Dev
       link.click();
       toast.dismiss();
       toast.success('匯出完成');
-    } catch (err: any) {
+    } catch (err: unknown) {
+      console.error(err);
       toast.dismiss();
       toast.error(`匯出失敗: ${getErrorMessage(err)}`);
     }
@@ -214,9 +215,10 @@ export function DeviceModelGroupManager({ search = '', typeFilter = 'all' }: Dev
           toast.dismiss();
           toast.success(`匯入完成: 新增 ${addedCount} 筆，更新 ${updatedCount} 筆`);
           e.target.value = ''; // 清除 input
-        } catch (err: any) {
+        } catch (err: unknown) {
+          console.error(err);
           toast.dismiss();
-          toast.error(`匯入失敗: ${getErrorMessage(err)}`);
+          toast.error(`匯入失敗: ${getErrorMessage(err)}（部分資料可能已寫入，請重新檢查）`);
         }
       }
     });

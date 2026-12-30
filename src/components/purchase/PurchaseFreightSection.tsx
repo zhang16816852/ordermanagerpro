@@ -18,6 +18,7 @@ const FREIGHT_TYPES = [
   { value: 'customs', label: '關稅' },
   { value: 'domestic', label: '國內段' },
   { value: 'insurance', label: '保險' },
+  { value: 'consolidation', label: '集運運費' },
   { value: 'other', label: '其他' },
 ];
 
@@ -253,7 +254,7 @@ export function PurchaseFreightSection({
                   <TableCell className="text-xs">{FREIGHT_TYPES.find(t => t.value === f.freight_type)?.label ?? f.freight_type}</TableCell>
                   <TableCell className="text-right text-xs">{formatCurrency(f.amount, f.currency)} {f.currency !== 'TWD' && f.currency}</TableCell>
                   <TableCell className="text-right text-xs">{f.amount_twd != null ? formatCurrency(f.amount_twd, 'TWD') : '—'}</TableCell>
-                  <TableCell><Badge variant={f.payment_status === 'paid' ? 'default' : 'secondary'} className="text-xs">{f.payment_status}</Badge></TableCell>
+                  <TableCell><Badge variant={f.payment_status === 'paid' ? 'default' : 'secondary'} className="text-xs">{f.payment_status === 'paid' ? '已付' : '未付'}</Badge></TableCell>
                   <TableCell>
                     <Button size="sm" variant="ghost" className="h-6 w-6 p-0" onClick={() => deleteMut.mutate(f.id)} disabled={deleteMut.isPending}>
                       <Trash2 className="h-3 w-3" />
@@ -397,19 +398,17 @@ export function PurchaseFreightSection({
             <TableHeader>
               <TableRow>
                 <TableHead className="text-xs">品項</TableHead>
-                <TableHead className="text-right text-xs">原分攤</TableHead>
-                <TableHead className="text-right text-xs">新分攤</TableHead>
-                <TableHead className="text-right text-xs">原落地單價</TableHead>
-                <TableHead className="text-right text-xs">新落地單價</TableHead>
+                <TableHead className="text-right text-xs">原成本</TableHead>
+                <TableHead className="text-right text-xs">運費</TableHead>
+                <TableHead className="text-right text-xs">新成本</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {allocResult.changes.map((c: any) => (
                 <TableRow key={c.purchase_order_item_id}>
                   <TableCell className="text-xs">{itemLabel(c.purchase_order_item_id)}</TableCell>
-                  <TableCell className="text-right text-xs">{formatTWD2(c.old_allocated_freight)}</TableCell>
-                  <TableCell className="text-right text-xs">{formatTWD2(c.new_allocated_freight)}</TableCell>
                   <TableCell className="text-right text-xs">{formatTWD2(c.old_landed_unit_cost)}</TableCell>
+                  <TableCell className="text-right text-xs">{formatTWD2(c.new_allocated_freight)}</TableCell>
                   <TableCell className="text-right text-xs">{formatTWD2(c.new_landed_unit_cost)}</TableCell>
                 </TableRow>
               ))}
